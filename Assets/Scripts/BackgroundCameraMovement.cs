@@ -4,6 +4,7 @@ using UnityEngine;
 
 public class BackgroundCameraMovement : MonoBehaviour
 {
+    public bool MovingPermit;
     public float speed;
     public float x;
     public float y;
@@ -12,33 +13,42 @@ public class BackgroundCameraMovement : MonoBehaviour
     public Vector3 MoveMinPermit;
 
     public Vector3 InitPosition;
+
+    Camera MainCamera;
+    
+    GameObject Player;
     // Start is called before the first frame update
     void Start()
     {
         InitPosition = this.transform.position;
+
+        MainCamera = Camera.main;
+
+        Player = GameObject.FindWithTag("Player");
     }
 
 
     // Update is called once per frame
 
 
-    private void Update()
+    private void FixedUpdate()
     {
-        if(x != 0)
-        {
-            transform.Translate(x * speed, 0, 0);
-            x = 0;
+        if(!MovingPermit){
+            return;
         }
-        if (MoveMaxPermit.x <= this.transform.position.x && MoveMaxPermit.y <= this.transform.position.y)
+        if(Player == null){
+            Player = GameObject.FindWithTag("Player");
+        }
+        Vector3 TargetPosition = new Vector3(Player.transform.position.x, Player.transform.position.y, this.transform.position.z);
+            transform.position = new Vector3(this.transform.position.x + Player.GetComponent<Rigidbody2D>().velocity.x * speed * Time.deltaTime, this.transform.position.y, this.transform.position.z);
+        if (MoveMaxPermit.x <= this.transform.position.x)
         {
             //MAXからはみ出たら
             this.transform.position = InitPosition;
         }
-        if(MoveMinPermit.x >= this.transform.position.x && MoveMinPermit.y >= this.transform.position.y)
+        if(MoveMinPermit.x >= this.transform.position.x)
         {
             this.transform.position = InitPosition;
         }
-
-
     }
 }

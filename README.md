@@ -1,6 +1,15 @@
-# EscapeGame
+# EscapeGame ／ ボス戦
 
-中学3年から高校3年にかけて、Unity（2020.3.0f1）とC#で制作した横スクロールの2DアクションRPGです。プレイヤーは三段攻撃やガード、回避を使い分けながら、通常の敵や銃を持つボスと戦います。
+横スクロールの2DアクションRPGで、ボスごとの攻撃パターンと撃破後の処理を確認できる版です。Unity 2021.1.20f1 で制作しました。
+
+## 侍と王の攻撃パターン
+
+- **侍** は[横方向の距離](Assets/Scripts/SamuraiBossController.cs#L115-L168)を使って接近と攻撃を切り替えます。連続斬撃では、攻撃を続ける時間と次の一撃までの間隔を別々に計ります。[斬撃の生成時](Assets/Scripts/SamuraiBossController.cs#L286-L293)に、ボスの攻撃力の2倍のダメージとノックバックの値を渡します。
+- **王** は[召喚と落雷](Assets/Scripts/KingBossControllerScript.cs#L158-L196)にそれぞれタイマーを持ち、魔法の発動中には移動を止めます。召喚と落雷で異なる間隔や継続時間を設定できます。
+
+## 撃破後のイベント
+
+[AfterBossDeathEventScript](Assets/AfterBossDeathEventScript.cs#L12-L41) はボスのオブジェクトが消えたことを確認して `UnityEvent` を呼びます。`OnceEventRun` が有効なら、次のフレーム以降に同じ処理を繰り返さないようにします。
 
 ## 開発ブランチ
 
@@ -15,22 +24,6 @@
 | [master](https://github.com/cimc24004/EscapeGame-Portfolio/tree/master) | 元の既定ブランチ。銃を持つボスの行動と基本戦闘 | 44 |
 
 公開版の [main](https://github.com/cimc24004/EscapeGame-Portfolio/tree/main) には master のコードを収録しています。master と pc-dev は、抽出したC#の内容が同じです。各ブランチには開発時の最終状態からゲーム用のコードを抜粋し、元のコミット履歴は含めていません。
-
-## 攻撃ボタンを押してから敵がのけぞるまで
-
-一段目の攻撃を通常の敵に当てた場合を例に、処理を順にたどれます。
-
-| 順番 | 処理 | コードで確認できること |
-| --- | --- | --- |
-| 1 | [攻撃の入力](Assets/Scripts/PlayerControllerScript.cs#L141-L171) | 攻撃の進み具合とガード状態を確認し、Animatorに `Attack1`、`Attack2`、`Attack3` のいずれかを渡します。 |
-| 2 | [攻撃判定の切り替え](Assets/Scripts/PlayerControllerScript.cs#L218-L255) | `Attack1PlayStart()` で一段目の判定をオンにします。`AttacksEnd()` で各段の判定をオフにし、次の攻撃を受け付けます。 |
-| 3 | [命中した相手の判別](Assets/Scripts/AttackColliderEvent.cs#L50-L94) | `OnTriggerEnter2D` で接触した敵の種類を調べます。通常の敵には `EnemyStatus.Attacked()` でプレイヤーの攻撃力を渡します。 |
-| 4 | [ダメージとノックバック](Assets/Scripts/EnemyStatus.cs#L43-L50) | 敵のHPを減らし、ゲージを更新します。プレイヤーの向きに合わせて `Rigidbody2D` に力を加えます。 |
-
-## 移動とボス戦
-
-- [プレイヤーの移動](Assets/Scripts/PlayerMoveScript.cs#L124-L161)では、ガード中は速度をゼロにします。通常移動では縦方向の速度を保ち、横方向の速度だけを入力から計算します。
-- [銃を持つボス](Assets/Scripts/GunBossControllerScript.cs#L57-L88)は、プレイヤーとの距離に応じて銃を構えるか走るかを切り替えます。[発射処理](Assets/Scripts/GunBossControllerScript.cs#L153-L180)では、発射の間隔を計り、生成した弾に向きと速度を渡します。
 
 ## 収録範囲
 

@@ -7,6 +7,7 @@ public class EnemyBossSimilarPlayerMoveScript : MonoBehaviour
     public static EnemyBossSimilarPlayerMoveScript enemy_boss_similar_player;
     EnemyBossSimilarPlayerControllerScript enemy_boss_controller;
     PlayerMoveScript player_move;
+    PlayerGunManMoveScript gun_man_player_move;
     Rigidbody2D rigid;
     Animator anim;
     GroundCheckScript GroundCheckScript;
@@ -49,6 +50,13 @@ public class EnemyBossSimilarPlayerMoveScript : MonoBehaviour
 
     bool JumpGet = false;
 
+    public bool KeyMove = true;
+
+    Vector2 MyLocalScale;
+
+    ChaseToPlayer chase_to_player;
+
+    public bool PermitMove = true;
     private void Awake()
     {
         enemy_boss_similar_player = this;
@@ -58,17 +66,24 @@ public class EnemyBossSimilarPlayerMoveScript : MonoBehaviour
     void Start()
     {
         Player = GameObject.FindWithTag("Player");
+        MyLocalScale = new Vector2(Mathf.Abs(this.transform.localScale.x), Mathf.Abs(this.transform.localScale.y));
         rigid = GetComponent<Rigidbody2D>();
         anim = GetComponent<Animator>();
         GroundCheckScript = GroundCheckObj.GetComponent<GroundCheckScript>();
         enemy_boss_controller = this.gameObject.GetComponent<EnemyBossSimilarPlayerControllerScript>();
         InitSpeed = speed;
         player_move = Player.GetComponent<PlayerMoveScript>();
+        gun_man_player_move = Player.GetComponent<PlayerGunManMoveScript>();
+        chase_to_player = this.gameObject.GetComponent<ChaseToPlayer>();
    }
 
     // Update is called once per frame
     void Update()
     {
+        if(Player == null)
+        {
+            Player = GameObject.FindWithTag("Player");
+        }
         if (enemy_boss_controller.Dead || !enemy_boss_controller.PermitAll)
         {
             return;
@@ -78,6 +93,7 @@ public class EnemyBossSimilarPlayerMoveScript : MonoBehaviour
         TimeGet += Time.deltaTime;
 
 
+
         if (enemy_boss_controller.BlockMode)
         {
             return;
@@ -85,14 +101,14 @@ public class EnemyBossSimilarPlayerMoveScript : MonoBehaviour
         
         if (PlayerToEnemy <= -0.1f)
         {
-            this.transform.localScale = new Vector2(-1, this.transform.localScale.y);
+            this.transform.localScale = new Vector2(-1 * MyLocalScale.x, this.transform.localScale.y);
             x = -1;
             RunX = 1;
 
         }
         else if (PlayerToEnemy >= 0.1f)
         {
-            this.transform.localScale = new Vector2(1, this.transform.localScale.y);
+            this.transform.localScale = new Vector2(1 * MyLocalScale.x, this.transform.localScale.y);
             x = 1;
             RunX = 1;
 
@@ -101,11 +117,11 @@ public class EnemyBossSimilarPlayerMoveScript : MonoBehaviour
         {
             if (RollSpeedUpMode)
             {
-                rigid.AddForce(Vector2.right * RollUpSpeed * x);
+                rigid.velocity = (Vector2.right * RollUpSpeed * this.transform.localScale.x);
             }
             else
             {
-                rigid.AddForce(Vector2.right * RollSpeed * x);
+                rigid.velocity = (Vector2.right * RollSpeed * this.transform.localScale.x);
             }
             anim.SetBool("Roll", true);
             RollEvent();
@@ -127,7 +143,7 @@ public class EnemyBossSimilarPlayerMoveScript : MonoBehaviour
             TimeGet += Time.deltaTime;
             if (TimeGet > PermitJumpTime)
             {
-                rigid.AddForce(Vector2.up * JumpFlap * Time.deltaTime);
+                rigid.AddForce(Vector2.up * JumpFlap);
                 Ypower = 1;
                 TimeGet = 0;
                 JumpGet = false;
@@ -137,10 +153,21 @@ public class EnemyBossSimilarPlayerMoveScript : MonoBehaviour
 
         if (JumpMode && GroundCheckScript.Ground && !enemy_boss_controller.BlockMode)
         {
-            if (player_move.JumpNow)
+            if(player_move != null)
             {
-                JumpGet = true;
+                if (player_move.JumpNow)
+                {
+                    JumpGet = true;
+                }
             }
+            else if(gun_man_player_move != null)
+            {
+                if (gun_man_player_move.JumpNow)
+                {
+                    JumpGet = true;
+                }
+            }
+
 
         }
         if (!GroundCheckScript.Ground)
@@ -159,10 +186,11 @@ public class EnemyBossSimilarPlayerMoveScript : MonoBehaviour
         }
         else
         {
+            
             TimeGet2 += Time.deltaTime;
             if (TimeGet2 > 1 && !RollGoMode && !RollMode)
             {
-                int r = Random.Range(1, 3);
+                int r = Random.Range(1, 2);
                 if (r == 1)
                 {
                     RollGoMode = true;
@@ -172,7 +200,17 @@ public class EnemyBossSimilarPlayerMoveScript : MonoBehaviour
             RunMode = false;
             WalkMode = true;
         }
-
+        if(chase_to_player != null){    
+            Debug.Log("ChaseToPlayerScriptはあります！！！");
+            if(Mathf.Abs(PlayerToEnemy) > chase_to_player.MoveRange){
+                Debug.Log("PlayerToEnemy > chase_to_player.MoveRange");
+                RunMode = false;
+                WalkMode = false;
+                PermitMove = false;
+            }else{
+                PermitMove = true;
+            }
+        }
         if (MeForTarget_distance < 3 && MoveMode)
         {
                 JumpMode = true;
@@ -193,11 +231,21 @@ public class EnemyBossSimilarPlayerMoveScript : MonoBehaviour
         {
             speed = 0;
         }
-        anim.SetInteger("AnimState", (int)RunX);
-        anim.SetBool("Grounded", GroundCheckScript.Ground);
-        anim.SetFloat("AirSpeedY", Ypower);
-        rigid.velocity = new Vector2(x * speed, 0);
 
+        anim.SetBool("Grounded", GroundCheckScript.Ground);
+        if(PermitMove){
+            anim.SetFloat("AirSpeedY", Ypower);
+        }else{
+            RunX = 0;
+        }
+            anim.SetInteger("AnimState", (int)RunX);
+    }
+
+    private void FixedUpdate() {
+        if(PermitMove){
+            rigid.velocity = new Vector2(x * speed, rigid.velocity.y);
+        }else{
+        }
     }
 
     public void RollEvent()

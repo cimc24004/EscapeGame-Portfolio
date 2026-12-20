@@ -2,20 +2,35 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
-public class PlayerControllerScript : MonoBehaviour
+
+public class PlayerGunManControllerScript : MonoBehaviour
 {
-    public bool Attack1 = false;
-    public bool Attack2 = false;
-    public bool Attack3 = false;
-    public bool Attack3End = false;
+    public enum PlayerAttackMode
+    {
+        GunFire,
+        StrikeAndKick
+    }
+
+    public enum PlayerWeaponMode
+    {
+        GunHold,
+        None
+    }
 
 
+    public PlayerAttackMode player_attack_mode;
+    public PlayerWeaponMode player_weapon_mode;
+    public bool Attack1;
+    public bool Attack2;
     public bool AttackEnd = true;
+    public bool Attack2End;
     Animator anim;
     public float AttackStartCanTime;
+
+    public GameObject GunBulletGoPositionSetObject;
     GameObject AttackSoundObject;
-    GameObject GardSoundObject;
-    public GameObject GardObject;
+
+
     GameObject GameController;
 
     GameControllerScript game_controller_script;
@@ -24,7 +39,7 @@ public class PlayerControllerScript : MonoBehaviour
     public bool AttackSoundMode = false;
 
     public KeyCode AttackKey;
-    public KeyCode GardKey;
+    public KeyCode ChangeWeaponKey;
     public KeyCode SpecialAttackKey;
     private SoundChnageAttack SoundChangeAttack;
     float NowTime = 0;
@@ -34,24 +49,15 @@ public class PlayerControllerScript : MonoBehaviour
     [Header("攻撃コライダー一覧")]
     public GameObject Attack1ColliderObject;
     public GameObject Attack2ColliderObject;
-    public GameObject Attack3ColliderObject;
 
     private Toggle Attack1_collider_toggle;
     private Toggle Attack2_collider_toggle;
-    private Toggle Attack3_collider_toggle;
-    private Toggle GardObject_toggle;
-
     private BoxCollider2D Attack1Collider;
-    private BoxCollider2D Attack2Collider;
-    private BoxCollider2D Attack3Collider;
 
     public GameObject enemy;
+    public GameObject GunBulletPrefab;
 
-    PlayerStatus player_status;
-
-    public bool BlockMode = false;
-    public bool BlockPermit = true;
-    public bool BlockClider = false;
+    PlayerStatusGunMan player_status;
 
     public bool Hurt;
     public bool Dead;
@@ -62,34 +68,50 @@ public class PlayerControllerScript : MonoBehaviour
     public Color32 Myinitcolor;
     public Color32 SpecialAttackMyColor;
 
-    PlayerMoveScript player_move_script;
+    PlayerGunManMoveScript player_move_script;
     
     public float time = 0;
     public float time_2 = 0;
 
+    public float time_fire_permit;
+
+    public bool GunHold;
+    public bool StrikeAndKick;
+
+    public float GunFireSpeed;
+
+    public bool GunFirePermit;
+
+    public float GunBulletCreateTime;
+
+    public bool GunBulletTimeMeasureMode;
+
+    public AudioSource gun_source;
     // Start is called before the first frame update
     void Start()
     {
         anim = GetComponent<Animator>();
         Attack1_collider_toggle = Attack1ColliderObject.GetComponent<Toggle>();
         Attack2_collider_toggle = Attack2ColliderObject.GetComponent<Toggle>();
-        Attack3_collider_toggle = Attack3ColliderObject.GetComponent<Toggle>();
-        player_status = this.gameObject.GetComponent<PlayerStatus>();
-        GardObject_toggle = GardObject.GetComponent<Toggle>();
-        GardObject_toggle.isOn = false;
         GameController = GameObject.FindWithTag("GameController");
         game_controller_script = GameController.GetComponent<GameControllerScript>();
         AttackSoundObject = game_controller_script.AttackSoundObject;
-        GardSoundObject = game_controller_script.GardSoundObject;
         SoundChangeAttack = AttackSoundObject.GetComponent<SoundChnageAttack>();
         Myinitcolor = this.gameObject.GetComponent<SpriteRenderer>().color;
-        player_move_script = this.gameObject.GetComponent<PlayerMoveScript>();
+        player_move_script = this.gameObject.GetComponent<PlayerGunManMoveScript>();
+        player_status = this.gameObject.GetComponent<PlayerStatusGunMan>();
+
+        Attack1_collider_toggle.isOn = false;
     }
 
     // Update is called once per frame
     void Update()
     {
-        if (!player_status.SpecialAttackMode && !player_status.SpecialAttackPermit && player_status.SliderSpecialAttackObject.GetComponent<Slider>().value != 1)
+        if (!PermitAll)
+        {
+            return;
+        }
+        if (!player_status.SpecialAttackMode && !player_status.SpecialAttackPermit && player_status.ImageSpecialInto.fillAmount != 1)
         {
             //覚醒モードじゃないとき、増やしていく マックスになったら実行できる
             time += Time.deltaTime;
@@ -98,6 +120,23 @@ public class PlayerControllerScript : MonoBehaviour
                 player_status.SliderAttackSpecialSet(player_status.SpecialAttackIncreaseTimeForIncreaseGeji);
                 time = 0;
             }
+        }
+        if(GunBulletTimeMeasureMode == true)
+        {
+            time_fire_permit += Time.deltaTime;
+            if(time_fire_permit > GunBulletCreateTime)
+            {
+                GunFirePermit = true;
+                GunBulletTimeMeasureMode = false;
+            }
+            else
+            {
+                GunFirePermit = false;
+            }
+        }
+        else
+        {
+            time_fire_permit = 0;
         }
 
         if (player_status.SpecialAttackMode && !player_status.SpecialAttackPermit)
@@ -110,6 +149,63 @@ public class PlayerControllerScript : MonoBehaviour
                 time_2 = 0;
             }
         }
+        if (player_weapon_mode == PlayerWeaponMode.GunHold)
+        {
+            GunHold = true;
+        }
+        else if(player_weapon_mode == PlayerWeaponMode.None)
+        {
+            GunHold = false;
+        }
+        if (Input.GetKeyDown(ChangeWeaponKey) && !player_move_script.RollMode)
+        {
+            if (player_weapon_mode == PlayerWeaponMode.None)
+            {
+                player_weapon_mode = PlayerWeaponMode.GunHold;
+            }
+            else if (player_weapon_mode == PlayerWeaponMode.GunHold)
+            {
+                player_weapon_mode = PlayerWeaponMode.None;
+            }
+        }
+
+        if (Input.GetKeyDown(AttackKey) && AttackEnd && !player_move_script.RollMode)
+        {
+            if(PlayerWeaponMode.GunHold == player_weapon_mode)
+            {
+                player_attack_mode = PlayerAttackMode.GunFire;
+            }else if(PlayerWeaponMode.None == player_weapon_mode)
+            {
+                player_attack_mode = PlayerAttackMode.StrikeAndKick;
+            }
+            if (PlayerAttackMode.StrikeAndKick == player_attack_mode)
+            {
+                if (!Attack1 && !Attack2)
+                {
+                    anim.SetTrigger("Strike");
+                }else if (Attack1 && !Attack2)
+                {
+                    anim.SetTrigger("Kick");
+                }
+                // ここでAnimationEventを走らせ、作る anim.SetBool....
+            } else if (PlayerAttackMode.GunFire == player_attack_mode)
+            {
+                //銃を乱射する
+                if (GunFirePermit)
+                {
+                    anim.SetTrigger("GunFire");
+                    Attack1_collider_toggle.isOn = false;
+                    ResetAttacks();
+                    GunFireAttack();
+                    GunFirePermit = false;
+                    GunBulletTimeMeasureMode = true;
+
+                }
+
+            }
+        }
+
+        anim.SetBool("GunHold", GunHold);
         if (player_move_script.RollMode)
         {
             ResetAttacks();
@@ -125,62 +221,26 @@ public class PlayerControllerScript : MonoBehaviour
         {
             return;
         }
-        if (Input.GetKey(AttackKey) && Input.GetKey(GardKey))
-        {
-            return;
-        }
         if (Input.GetKeyDown(SpecialAttackKey) && !player_status.SpecialAttackMode && player_status.SpecialAttackPermit)
         {
             //覚醒モード
             this.gameObject.GetComponent<SpriteRenderer>().material.SetColor("_Color", SpecialAttackMyColor);
             PlayerStatusUp();
-            game_controller_script.SliderSpecialAttackObject.GetComponent<FillColorChange>().ColorChangeReset();
+            game_controller_script.ImageSpecialInto.GetComponent<FillColorChange>().ColorChangeReset();
             player_status.SpecialAttackMode = true;
             player_status.SpecialAttackPermit = false;
         }
-        if (Input.GetKeyDown(AttackKey) && Attack1 == false && Attack2 == false && Attack3 == false && AttackEnd == true && !BlockMode)
-        {
-            //anim.SetBool("Attack1", true);
-            anim.SetTrigger("Attack1");
-        }
-        else if (Input.GetKeyDown(AttackKey) && Attack2 == false && Attack1 == true && Attack3 == false && AttackEnd == true && !BlockMode)
-        {
-            //anim.SetBool("Attack2", true);
-            anim.SetTrigger("Attack2");
 
-
-        }
-        else if (Input.GetKeyDown(AttackKey) && Attack3 == false && Attack1 == true && Attack2 == true && AttackEnd == true && !BlockMode)
-        {
-            //anim.SetBool("Attack3", true);
-            anim.SetTrigger("Attack3");
-        }
-        else if (Input.GetKey(GardKey) && BlockPermit)
-        {
-            BlockMode = true;
-            ResetAttacks();
-            anim.SetTrigger("Block");
-            anim.SetBool("IdleBlock", true);
-            GardObject_toggle.isOn = true;
-        }
-        if (Input.GetKeyUp(GardKey))
-        {
-            BlockMode = false;
-            GardObject_toggle.isOn = false;
-            anim.SetBool("IdleBlock", false);
-        }
-
-        //anim.*("Block", BlockMode);
     }
+
+
     public void ResetAttacks()
     {
         Attack1 = false;
         Attack2 = false;
-        Attack3 = false;
         AttackEnd = true;
         Attack1_collider_toggle.isOn = false;
         Attack2_collider_toggle.isOn = false;
-        Attack3_collider_toggle.isOn = false;
     }
     public void AttacksPlayStart()
     {
@@ -201,6 +261,41 @@ public class PlayerControllerScript : MonoBehaviour
         player_status.Attack = player_status.InitAttack;
 
     }
+
+    public void AttacksEnd()
+    {
+        AttackEnd = true;
+        Attack1_collider_toggle.isOn = false;
+        Attack2_collider_toggle.isOn = false;
+        if (enemy != null)
+        {
+
+            enemy = null;
+        }
+
+        //Attack1ColliderObject.transform.parent.gameObject.SetActive(false);
+    }
+
+    public void Attack1PlayStart()
+    {
+        Attack1 = true;
+        Attack1_collider_toggle.isOn = true;
+    }
+    public void Attack2PlayStart()
+    {
+        Attack2_collider_toggle.isOn = true;
+        Attack1 = false;
+        Attack2 = false;
+        Attack2End = true;
+        NowTime = 0;
+    }
+    public void GunFireAttack()
+    {
+        //銃を発射するときの関数
+        gun_source.Play();
+        GameObject bullet_clone = Instantiate(GunBulletPrefab, GunBulletGoPositionSetObject.transform.position, Quaternion.identity);
+        bullet_clone.GetComponent<BulletScript>().StatusSet(this.transform.localScale.x, GunFireSpeed,player_status.Attack_fire, player_status.Attack_fire_KnockPower, MineNameOfBullet.Player);
+    }
     public void AttacksMiddle()
     {
         if (AttackColliderMode)
@@ -215,52 +310,6 @@ public class PlayerControllerScript : MonoBehaviour
         }
 
     }
-    public void AttacksEnd()
-    {
-        AttackEnd = true;
-        Attack1_collider_toggle.isOn = false;
-        Attack2_collider_toggle.isOn = false;
-        Attack3_collider_toggle.isOn = false;
-        if(enemy != null)
-        {
-
-            enemy = null;
-        }
-
-        //Attack1ColliderObject.transform.parent.gameObject.SetActive(false);
-    }
-
-    public void Attack1PlayStart()
-    {
-        Attack1 = true;
-        Attack3End = false;
-        Attack1_collider_toggle.isOn = true;
-    }
-    public void Attack2PlayStart()
-    {
 
 
-        Attack2 = true;
-        Attack2_collider_toggle.isOn = true;
-
-    }
-    public void Attack3PlayStart()
-    {
-        Attack3_collider_toggle.isOn = true;
-        Attack3 = false;
-        Attack1 = false;
-        Attack2 = false;
-        Attack3End = true;
-        NowTime = 0;
-
-    }
-    private void OnCollisionStay2D(Collision2D collision)
-    {
-
-    }
-    
-    private void FixedUpdate()
-    {
-        
-    }
 }

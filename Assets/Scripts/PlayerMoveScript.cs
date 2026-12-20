@@ -4,8 +4,8 @@ using UnityEngine;
 
 public class PlayerMoveScript : MonoBehaviour
 {
-    float x = 0;
-    float y = 0;
+    public float x = 0;
+    public float y = 0;
     float lastX = 0;
     float Xpower;
     float Ypower;
@@ -28,15 +28,27 @@ public class PlayerMoveScript : MonoBehaviour
     GroundCheckScript ground_check_script;
     Animator anim;
     GameControllerScript game_controller_script;
-    BackgroundCameraMovement background_camera_move_script;
-    PlayerControllerScript player_controller_script;
+    PlayerSwordManControllerScript player_controller_script;
     PlayerStatus player_status;
-    BoxCollider2D box_collider2d;
 
 
     bool once = false;
 
     bool SpeedUpMode = false;
+
+    int VectorX;
+
+    public KeyCode JumpKey;
+
+    VectorFloatScript vector_float;
+
+    public bool PermitMove = true;
+
+    public bool PermitStartMove = true;
+
+    public bool RollPermit = true;
+
+    Vector2 MyLocalScale;
     // Start is called before the first frame update
     void Start()
     {
@@ -44,11 +56,11 @@ public class PlayerMoveScript : MonoBehaviour
         anim = this.gameObject.GetComponent<Animator>();
         ground_check_script = GroudCheck.GetComponent<GroundCheckScript>();
         game_controller_script = GameObject.FindWithTag("GameController").GetComponent<GameControllerScript>();
-        background_camera_move_script = game_controller_script.BackGroundCamera.GetComponent<BackgroundCameraMovement>();
+
         speedInit = speed;
-        player_controller_script = this.gameObject.GetComponent<PlayerControllerScript>();
+        player_controller_script = this.gameObject.GetComponent<PlayerSwordManControllerScript>();
         player_status = this.gameObject.GetComponent<PlayerStatus>();
-        box_collider2d = this.gameObject.GetComponent<BoxCollider2D>();
+        MyLocalScale = this.transform.localScale;
     }
     private void Update()
     {
@@ -58,42 +70,57 @@ public class PlayerMoveScript : MonoBehaviour
         {
             return;
         }
-        anim.SetBool("Grounded", ground_check_script.Ground);
-        if (player_controller_script.BlockMode)
-        {
-            rigid.AddForce(Vector2.down * JumpFlap);
+        
+        if(!anim.GetCurrentAnimatorStateInfo(0).IsName("Roll")){
+            RollMode = false;
         }
-        if(x != 0 && y <= -1 && !RollMode)
+        anim.SetBool("Grounded", ground_check_script.Ground);
+
+        if (player_controller_script.BlockMode && PermitMove)
         {
+            rigid.AddForce(new Vector2(rigid.velocity.x, rigid.velocity.y));
+        }
+        if (!PermitMove)
+        {
+            anim.SetInteger("AnimState", 0);
+        }
+        if(x != 0 && y <= -1 && !RollMode && RollPermit)
+        {
+            player_controller_script.big_attack_or_store_audio_play_script.AudioReset();
+
+
             //ロール回避する。
             if (!player_controller_script.BlockMode)
             {
                 if (SpeedUpMode)
                 {
-                    rigid.AddForce(Vector2.right * RollUpSpeed * x);
+                    rigid.velocity = new Vector2(RollUpSpeed * x * 0.03f, rigid.velocity.y);
                 }
                 else if(!SpeedUpMode)
                 {
-                    rigid.AddForce(Vector2.right * RollSpeed * x);
+                    rigid.velocity = new Vector2(RollSpeed * x * 0.03f, rigid.velocity.y);
                 }
+                RollMode = true;
                 anim.SetBool("Roll", true);
                 RollEvent();
-                RollMode = true;
             }
         }
-        if (RollMode)
+        if (RollMode || !PermitMove || player_controller_script.StoreNow)
         {
+
             return;
         }
-        if (Input.GetButtonDown("Jump") && ground_check_script.Ground && !player_controller_script.BlockMode)
+
+        if (Input.GetKeyDown(JumpKey) && 
+        ground_check_script.Ground && !player_controller_script.BlockMode &&
+        !JumpNow)
         {
-            rigid.AddForce(Vector2.up * JumpFlap);
-            JumpNow = true;
+                //Jump
+            rigid.velocity = (new Vector2(0, y * JumpFlap));
             Ypower = 1;
+            player_controller_script.StoreReset();
         }
-        if (JumpNow && !ground_check_script.Ground) {
-            JumpNow = false;
-        }
+
         if (!ground_check_script.Ground)
         {
             Ypower = -1;
@@ -117,6 +144,8 @@ public class PlayerMoveScript : MonoBehaviour
             speed = speedSpecialInit;
         }
         anim.SetFloat("AirSpeedY", Ypower);
+
+
     }
 
 
@@ -128,15 +157,12 @@ public class PlayerMoveScript : MonoBehaviour
             return;
         }
 
-
-        if (x != 0)
+        if(x != 0 && PermitStartMove)
         {
-            this.transform.localScale = new Vector2(lastX, this.transform.localScale.y);
+            this.transform.localScale = new Vector2(x * MyLocalScale.x, this.transform.localScale.y);
             anim.SetInteger("AnimState", 1);
             Xpower = x * speed;
             lastX = x;
-
-            //background_camera_move_script.BackGroundCameraMovement(x, y, speed - 0.5f);
         }
         else
         {
@@ -144,29 +170,67 @@ public class PlayerMoveScript : MonoBehaviour
             Xpower = 0;
         }
 
+        if(x > 0){
+            VectorX = 1;
+        }else if(x < 0){
+            VectorX = -1;
+        }
+        if(RollMode){
+            if(this.transform.localScale.x < 0){
+                VectorX = -1;
+            }else if(this.transform.localScale.x > 0){
+                VectorX = 1;
+            }
+        }
         if (player_controller_script.BlockMode)
         {
-            rigid.velocity = Vector2.zero;
+            //rigid.velocity = Vector2.zero;
             return;
         }
-
-        rigid.velocity = new Vector2(Xpower, rigid.velocity.y);
-        if (rigid.velocity.x != 0 || rigid.velocity.y != 0)
+        if (PermitMove && PermitStartMove)
         {
-            background_camera_move_script.x = x;
-            background_camera_move_script.speed = 0.0595f * Time.deltaTime;
+            rigid.velocity = new Vector2(Xpower, rigid.velocity.y);
         }
+        else
+        {
+            Xpower = 0;
+            x = 0;
+            y = 0;
+        }
+    }
 
+    IEnumerator DiscibeChangeWaiting()
+    {
+        yield return new WaitForSeconds(0.5f);
+        rigid.collisionDetectionMode = CollisionDetectionMode2D.Discrete;
     }
     public void RollEvent()
     {
         //box_collider2d.isTrigger = true;
         this.gameObject.layer = LayerMask.NameToLayer("Roll");
+        player_controller_script.StoreReset();
+        player_controller_script.StorePermit = false;
+        player_controller_script.StoreNow = false;
+        player_controller_script.BlockPermit = false;
+
+        player_status.NextAttackedNone = false;
+        player_status.BlockDefenseHere = false;
+
+        anim.SetBool("Store", false);
     }
     public void RollReset()
     {
         //box_collider2d.isTrigger = false;
         RollMode = false;
+        //StartCoroutine();
+        player_controller_script.StorePermit = true;
+        player_controller_script.StoreNow = false;
+        player_controller_script.BlockPermit = true;
+        
+        player_status.NextAttackedNone = false;
+        player_status.BlockDefenseHere = false;
+
+        JumpNow = false;
         this.gameObject.layer = LayerMask.NameToLayer("Player");
     }
 }

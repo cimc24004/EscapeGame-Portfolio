@@ -2,21 +2,20 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
-public class GunManMoveScript : MonoBehaviour
+public class LightingSoundScript : MonoBehaviour
 {
-    Animator anim;
-    Rigidbody2D rigid;
-
+    AudioSource audio_source;
     // Start is called before the first frame update
     void Start()
     {
-        anim = GetComponent<Animator>();
-        rigid = GetComponent<Rigidbody2D>();
+        audio_source = this.gameObject.GetComponent<AudioSource>();
     }
 
     // Update is called once per frame
     void Update()
     {
-        
+        if(!audio_source.isPlaying){
+            Destroy(this.gameObject);
+        }
     }
 }

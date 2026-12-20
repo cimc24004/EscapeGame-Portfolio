@@ -13,10 +13,6 @@ public class EnemyBossSimilarPlayerControllerScript : MonoBehaviour
     public bool Attack2 = false;
     public bool Attack3 = false;
     public bool Attack3End = false;
-
-
-
-    public bool AttackColliderMode = false;
     public bool AttackSoundMode = false;
     public bool SpecialAttackPermit = false;
 
@@ -54,14 +50,27 @@ public class EnemyBossSimilarPlayerControllerScript : MonoBehaviour
     public Color32 SpecialAttackMyColor;
     public bool AttackPermit = false;
     float time_2;
+    float time_3;
+
     float time;
     public bool PermitAll = true;
     public bool BlockPermit = true;
     public bool BlockGo = false;
 
+
     GameObject Player;
-    PlayerControllerScript player_controller;
+    PlayerSwordManControllerScript player_controller;
+    PlayerGunManControllerScript player_gun_man_controller;
+
+    AttackColliderGetScript attack_collider_get;
+
     EnemyBossSimilarPlayerMoveScript similar_boss_move_script;
+
+    public float DefenseBlock;
+
+    BossStatus boss_status;
+
+    float initDefense;
     // Start is called before the first frame update
     void Start()
     {
@@ -75,10 +84,16 @@ public class EnemyBossSimilarPlayerControllerScript : MonoBehaviour
         Attack1_collider_toggle.isOn = false;
         Attack2_collider_toggle.isOn = false;
         Attack3_collider_toggle.isOn = false;
-
+        boss_status = this.gameObject.GetComponent<BossStatus>();
+        initDefense = boss_status.Defense;
         Player = GameObject.FindWithTag("Player");
-        player_controller = Player.GetComponent<PlayerControllerScript>();
+        
+        player_controller = Player.GetComponent<PlayerSwordManControllerScript>();
+        player_gun_man_controller = Player.GetComponent<PlayerGunManControllerScript>();
         similar_boss_move_script = GetComponent<EnemyBossSimilarPlayerMoveScript>();
+        attack_collider_get = this.gameObject.GetComponent<AttackColliderGetScript>();
+
+        GardObject.SetActive(false);
     }
 
     private void Awake()
@@ -88,8 +103,22 @@ public class EnemyBossSimilarPlayerControllerScript : MonoBehaviour
     // Update is called once per frame
     void Update()
     {
-
-
+        if(Attack1ColliderObject.gameObject.activeSelf || Attack2ColliderObject.activeSelf || Attack3ColliderObject.activeSelf){
+            time_3 += Time.deltaTime;
+            if(time_3 > 1){
+                ResetAttacks();
+                time_3 = 0;
+            }
+        }
+        if(BlockMode){
+            boss_status.Defense = DefenseBlock;
+        }else{
+            boss_status.Defense = initDefense;
+        }
+        if(Player == null)
+        {
+            Player = GameObject.FindWithTag("Player");
+        }
         if (Dead)
         {
             AttackPermit = false;
@@ -110,25 +139,40 @@ public class EnemyBossSimilarPlayerControllerScript : MonoBehaviour
         if (Vector2.Distance(this.transform.position, Player.transform.position) < 2)
         {
             //プレイヤーと近い状態
-
-            if (!player_controller.AttackEnd)
+            if(player_controller != null)
             {
-                //近いし、もし向こうが攻撃してきていたらガードする(Randomに)
-                int r = Random.Range(1, 5);
-                if(r == 1)
+                if (!player_controller.AttackEnd)
                 {
-                    BlockGo = true;
+                    //近いし、もし向こうが攻撃してきていたらガードする(Randomに)
+                    int r = Random.Range(1, 5);
+                    if (r == 1)
+                    {
+                        BlockGo = true;
+                    }
+                }
+            }else if(player_gun_man_controller != null)
+            {
+                if (!player_gun_man_controller.AttackEnd)
+                {
+                    //近いし、もし向こうが攻撃してきていたらガードする(Randomに)
+                    int r = Random.Range(1, 5);
+                    if (r == 1)
+                    {
+                        BlockGo = true;
+                    }
                 }
             }
+
             similar_boss_move_script.MoveMode = false;
             AttackGoMode = true;
         }
         else if (Vector2.Distance(this.transform.position, Player.transform.position) > 2)
         {
+            //プレイヤーと近くはない状態
             similar_boss_move_script.MoveMode = true;
 
-            //プレイヤーと近くはない状態
             AttackGoMode = false;
+            // ResetAttacks();
         }
         if (AttackGoMode && Attack1 == false && Attack2 == false && Attack3 == false && AttackEnd == true && !BlockMode) {
             //anim.SetBool("Attack1", true);
@@ -217,14 +261,14 @@ public class EnemyBossSimilarPlayerControllerScript : MonoBehaviour
     public void AttacksMiddle()
     {
 
-        if (AttackColliderMode)
+        if (attack_collider_get.AttackColliderMode)
         {
             //当たった場合
             
             SoundChangeAttack.AudioPlay(AttackMode.AttackHit);
-            AttackColliderMode = false;
+            attack_collider_get.AttackColliderMode = false;
         }
-        else if (!AttackColliderMode)
+        else if (!attack_collider_get.AttackColliderMode)
         {
             //空振りの場合
             SoundChangeAttack.AudioPlay(AttackMode.AttackNone);
