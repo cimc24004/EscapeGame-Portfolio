@@ -2,6 +2,20 @@
 
 中学3年から高校3年にかけて、Unity（2020.3.0f1）とC#で制作した横スクロールの2DアクションRPGです。プレイヤーは三段攻撃やガード、回避を使い分けながら、通常の敵や銃を持つボスと戦います。
 
+## 開発ブランチ
+
+ブランチ名をクリックすると、その版のコードと解説を開けます。
+
+| ブランチ | 主な実装 | C#ファイル数 |
+| --- | --- | ---: |
+| [edit](https://github.com/cimc24004/EscapeGame-Portfolio/tree/edit) | パリィの判定とスロー演出、空中からの下突き、アイテム管理、会話の分岐 | 181 |
+| [only-boss](https://github.com/cimc24004/EscapeGame-Portfolio/tree/only-boss) | 侍の連続斬撃、王の召喚と落雷、ボス撃破後のイベント | 117 |
+| [smartphone-dev](https://github.com/cimc24004/EscapeGame-Portfolio/tree/smartphone-dev) | 仮想スティック、画面ボタンの長押し、剣士と銃使いの入力処理 | 92 |
+| [pc-dev](https://github.com/cimc24004/EscapeGame-Portfolio/tree/pc-dev) | キーボード操作、三段攻撃、ガード、ノックバック | 44 |
+| [master](https://github.com/cimc24004/EscapeGame-Portfolio/tree/master) | 元の既定ブランチ。銃を持つボスの行動と基本戦闘 | 44 |
+
+公開版の [main](https://github.com/cimc24004/EscapeGame-Portfolio/tree/main) には master のコードを収録しています。master と pc-dev は、抽出したC#の内容が同じです。各ブランチには開発時の最終状態からゲーム用のコードを抜粋し、元のコミット履歴は含めていません。
+
 ## 攻撃ボタンを押してから敵がのけぞるまで
 
 一段目の攻撃を通常の敵に当てた場合を例に、処理を順にたどれます。
