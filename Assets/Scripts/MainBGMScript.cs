@@ -23,7 +23,7 @@ public class MainBGMScript : MonoBehaviour
     // Start is called before the first frame update
     void Start()
     {
-        audio_volume = 0.5f;
+        // audio_volume = 0.5f;
 
     }
 
@@ -46,15 +46,13 @@ public class MainBGMScript : MonoBehaviour
 
         if (audioMode == AudioMode.Init)
         {
-            Debug.Log(audio_init);
-            Debug.Log(audioSource);
             audioSource.clip = audio_init;
-            audioSource.volume = 1;
+            // audioSource.volume = 1;
             audioSource.Play();
         }else if(audioMode == AudioMode.BossMode)
         {
             audioSource.clip = audio_twice;
-            audioSource.volume = audio_volume;
+            // audioSource.volume = audio_volume;
             audioSource.Play();
         }
     }

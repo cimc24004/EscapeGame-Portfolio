@@ -10,8 +10,7 @@ public class BossStatusSimilarPlayer : MonoBehaviour
     Rigidbody2D rigid;
     public float HP;
 
-    public Slider HPSlider;
-    PlayerControllerScript PlayerControllerScript;
+    public Image HpImageInto;
     EnemyBossSimilarPlayerMoveScript enemy_boss_move;
     EnemyBossSimilarPlayerControllerScript enemy_boss_controller;
     PlayerStatus player_status;
@@ -31,15 +30,29 @@ public class BossStatusSimilarPlayer : MonoBehaviour
     public float Attack;
     private bool once = false;
 
+    GameObject GameController;
+
+    GameObject Player;
+
+    GameControllerScript game_controller_script;
+
+    public GameObject[] AttackColiders;
+
     // Start is called before the first frame update
     private void Start()
     {
         anim = GetComponent<Animator>();
         rigid = GetComponent<Rigidbody2D>();
-        PlayerControllerScript = GameObject.FindWithTag("Player").GetComponent<PlayerControllerScript>();
+        Player = GameObject.FindWithTag("Player");
+        
         enemy_boss_move = this.gameObject.GetComponent<EnemyBossSimilarPlayerMoveScript>();
         enemy_boss_controller = this.gameObject.GetComponent<EnemyBossSimilarPlayerControllerScript>();
-        player_status = PlayerControllerScript.GetComponent<PlayerStatus>();
+        
+        GameController = GameObject.FindWithTag("GameController");
+        game_controller_script = GameController.GetComponent<GameControllerScript>();
+
+        Debug.Log(AttackColiders);
+
     }
 
     private void Update()
@@ -53,7 +66,6 @@ public class BossStatusSimilarPlayer : MonoBehaviour
             enemy_boss_controller.Dead = true;
 
             Invoke("Dead", 1f);
-            Invoke("SceneMove", 2f);
             once = true;
 
         }
@@ -67,20 +79,22 @@ public class BossStatusSimilarPlayer : MonoBehaviour
             isGardCollision = false;
         }
     }
-    public void GardAttacked()
+    public void GardAttacked(Vector2 KnockPower)
     {
         audio_play_script = GardSoundObject.GetComponent<AudioPlayScript>();
         if (enemy_boss_controller.BlockMode)
         {
-            rigid.AddForce(new Vector2(-1 * this.transform.localScale.x * 3000, 100));
+            rigid.velocity = (new Vector2(-1 * this.transform.localScale.x * KnockPower.x, KnockPower.y));
             audio_play_script.AudioPlay(0.5f);
-
+            StartCoroutine(ResetVelocity());
             //攻撃受けてるとき、ガードしていたら
         }
     }
 
     public void Attacked(float Attacked)
     {
+        Debug.Log(enemy_boss_controller);
+        Debug.Log(enemy_boss_move);
         if (enemy_boss_controller.Dead || enemy_boss_move.RollMode)
         {
             return;
@@ -95,24 +109,20 @@ public class BossStatusSimilarPlayer : MonoBehaviour
         {
             HP -= (Attacked - Defense);
         }
-        HPSlider.value = HP / 100.0f;
-
-        rigid.AddForce(new Vector2(PlayerControllerScript.gameObject.transform.localScale.x * player_status.KnockPower.x, player_status.KnockPower.y));
+        if(HpImageInto != null){
+            HpImageInto.fillAmount = HP / 100.0f;
+        }
+        
     }
     void Dead()
     {
-            anim.SetTrigger("Death");
-            rigid.bodyType = RigidbodyType2D.Static;
-            enemy_boss_controller.ResetAttacks();
-            StartCoroutine(DestroyObject());
-            this.gameObject.GetComponent<BoxCollider2D>().isTrigger = true;
-            this.gameObject.tag = "Untagged";
+        anim.SetTrigger("Death");
+        rigid.bodyType = RigidbodyType2D.Static;
+        enemy_boss_controller.ResetAttacks();
+        StartCoroutine(DestroyObject());
+        // this.gameObject.GetComponent<BoxCollider2D>().isTrigger = true;
+        this.gameObject.tag = "Untagged";
 
-    }
-
-    void SceneMove()
-    {
-        SceneManager.LoadScene("BossStage2");
     }
 
     IEnumerator DestroyObject()
@@ -127,4 +137,8 @@ public class BossStatusSimilarPlayer : MonoBehaviour
         Damage = false;
     }
 
+    public IEnumerator ResetVelocity(){
+        yield return new WaitForSeconds(0.1f);
+        rigid.velocity = Vector2.zero;
+    }
 }

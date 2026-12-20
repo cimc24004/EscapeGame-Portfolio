@@ -1,7 +1,8 @@
-# Review repository. Keep Unity assets and local project data out of Git.
+# Game source only
 *
 !*/
 !/.gitignore
 !/README.md
-!/Assets/GameClear.cs
+!/Assets/*.cs
 !/Assets/Scripts/*.cs
+/Assets/Scripts/FitForScreen.cs

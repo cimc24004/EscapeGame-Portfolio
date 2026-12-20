@@ -3,201 +3,370 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.SceneManagement;
-public class PlayerStatus : MonoBehaviour
+using DG.Tweening;
+using UnityEngine.Events;
+using Sirenix.OdinInspector;
+public class PlayerStatus : SerializedMonoBehaviour
 {
-    public GameObject SliderHPObject;
-    public GameObject SliderSpecialAttackObject;
-    Slider sliderHP;
-    Slider sliderSpecialAttack;
+    [HideInInspector]
+    public Image ImageHPIntoRed;
+    [HideInInspector]
+    public Image ImageHPIntoYellow;
+
+    [HideInInspector]
+    public Image ImageSpecialInto;
+    [HideInInspector]
+    public Image ImageSteminaInto;
     public float HP;
+    public float MaxHP;
     public float Attack;
+    public float BigAttackPower;
+    public float DownAttack;
     public float AttackUp;
+
+    [Header("スペシャル攻撃のゲージたち")]
     public float SpecialAttackIncreaseTime;
     public float SpecialAttackIncreaseTimeForIncreaseGeji;
     public float SpecialAttackDecreaseTime;
     public float SpecialAttackDecreaseTimeForDecreaseGeji;
+    public float SpecialAttackRange;
 
-    public Vector2 KnockPower;
+    [Header("スタミナゲージたち")]
+    public float StaminaIncreaseTime;
+    public float MaxStemina;
+    public float SteminaRange;
+    public float SteminaIncreaseRange;
+    public bool PermitSteminaIncreaseMode = true;
+    public float PermitSteminaIncreaseModeChangeTime = 1;
+    private float PermitSteminaIncreaseModeChangeTimeNow = 0;
+    public UnityEvent DeathEvent;
+    public UnityEvent AttackedEvent;
+
+    public bool Death;
+    public bool AttackedPermit = true;
+
     Animator anim;
     Rigidbody2D rigid;
-    bool once = true;
     public bool animation_mode = false;
     public bool Attacked_mode;
-    PlayerControllerScript player_controller_script;
-    GameControllerScript game_controller_script;
-    PlayerMoveScript player_move_script;
-    GameObject GardSoundObject;
-    GameObject AttackedSoundObject;
-    GameObject DeadSoundObject;
-    GameObject GameController;
+
+    public bool AttackedThrough;
+
+    private PlayerProController player_controller_script;
+    private PlayerSkillController player_skill_controller;
+    private CameraShakeScript camera_shake_script;
+    private GameControllerScript game_controller_script;
+    private GameObject GardSoundObject;
+    private GameObject AttackedSoundObject;
+    private GameObject DeadSoundObject;
+    private GameObject GameController;
     float timeSeconds = 2f;
     AudioPlayScript audio_play_script;
     public bool SpecialAttackMode = false;
     public bool SpecialAttackPermit = true;
 
     public float InitAttack;
-    private Vector2 KnockPower_hi = Vector2.zero;
 
+    public bool DeadEvent = true;
     public float Defense;
-    public float BlockDefense;
+    public bool BlockDefenseHere;
+    public float DeadTransformPositionY;
+    public float ParryEffectTimeWait = 1;
+    public float Speed;
+
+
+    public bool NextAttackedNone;
+
+    public GameObject[] AttackColiders;
+    public GameObject DownAttackCollider;
+    public Animator UseEffectAnim;
+    private bool UseEffectAnimOnce;
+    private HitEffectActiveScript hit_effect_active_script;
+
+
+    public AudioSource GardSource;
+
+    public GameObject GardObject;
+
+    public bool Permit = true;
+    [HideInInspector]
+    public bool RollPermit = true;
+    private float ProgressTime;
+    private StageControllerScript stage_controller_script;
+    private bool time_scale_mode = false;
+    public float AttackedWaitTime = 0f;
+    private float AttackedProgressTimeNow = 0;
+    private float time_scale_now;
+    private float stemina_increase_time_now;
+    private CharactorMovePermit my_move_permit;
+    private SteminaValueSet stemina_value_set;
+    private CharactorMovePermit charactor_move_permit;
+    private DoClimbScript DoClimbScript;
+    private float WaitAnimationTimeHurt = 0;
+    private float ItemUsedEffectMeasureTimeNow = 0;
+    private bool ItemUsedEffectStart;
+    private string ItemUsedEffectName = "";
+    private bool GardAttackedMode = false;
+    private GardParryControllerScript gard_parry_controller;
     // Start is called before the first frame update
     void Start()
     {
         rigid = GetComponent<Rigidbody2D>();
         anim = GetComponent<Animator>();
-        player_controller_script = GetComponent<PlayerControllerScript>();
+        DoClimbScript = this.gameObject.GetComponent<DoClimbScript>();
+        WaitAnimationTimeHurt = AnimatorPlus.GetAnimationClipLength(anim, "Hurt");
+        gard_parry_controller = this.gameObject.GetComponent<GardParryControllerScript>();
+        player_controller_script = this.gameObject.GetComponent<PlayerProController>();
+        charactor_move_permit = this.gameObject.GetComponent<CharactorMovePermit>();
         GameController = GameObject.FindWithTag("GameController");
         game_controller_script = GameController.GetComponent<GameControllerScript>();
-        SliderHPObject = game_controller_script.SliderHPObject;
-        SliderSpecialAttackObject = game_controller_script.SliderSpecialAttackObject;
         GardSoundObject = game_controller_script.GardSoundObject;
         AttackedSoundObject = game_controller_script.AttackedSoundObject;
         DeadSoundObject = game_controller_script.DeadSoundObject;
+        my_move_permit = this.gameObject.GetComponent<CharactorMovePermit>();
+        stemina_value_set = this.gameObject.GetComponent<SteminaValueSet>();
+        stage_controller_script = GameObject.FindWithTag("StageController").GetComponent<StageControllerScript>();
+        player_skill_controller = this.gameObject.GetComponent<PlayerSkillController>();
+        if (Camera.main != null){
+            camera_shake_script = Camera.main.GetComponent<CameraShakeScript>();
+        }
         InitAttack = Attack;
-        player_move_script = this.gameObject.GetComponent<PlayerMoveScript>();
-        sliderHP = SliderHPObject.GetComponent<Slider>();
-        sliderSpecialAttack = SliderSpecialAttackObject.GetComponent<Slider>();
+        hit_effect_active_script = this.gameObject.GetComponent<HitEffectActiveScript>();
+        ImageHPIntoRed = game_controller_script.ImageHPIntoRed;
+        ImageHPIntoYellow = game_controller_script.ImageHPIntoYellow;
+        ImageSpecialInto = game_controller_script.ImageSpecialInto;
+        ImageSteminaInto = game_controller_script.ImageSteminaInto;
+        SpecialAttackRange = 100;
+        // DeathEvent.AddListener(() => {
+        //     anim.SetBool("Run", false);
+
+        // });
+
+
+        MaxHP = HP;
+
+
     }
 
     // Update is called once per frame
     void Update()
     {
-        float timeNow = Time.deltaTime;
-        if (player_controller_script.Dead || player_move_script.RollMode)
-        {
-            return;
-        }
-    }
-    public void GardAttacked(float Vector)
-    {
-        if (player_controller_script.Dead || player_move_script.RollMode)
-        {
-            return;
-        }
-            audio_play_script = GardSoundObject.GetComponent<AudioPlayScript>();
-            if (player_controller_script.BlockMode)
-            {
-                rigid.AddForce(new Vector2(Vector * 1200, 100));
-                audio_play_script.AudioPlay(0.5f);
 
-                //攻撃受けてるとき、ガードしていたら
+        
+        if(player_controller_script == null){
+            player_controller_script = this.gameObject.GetComponent<PlayerProController>();
+        }
+        if(time_scale_mode){
+            time_scale_now += Time.unscaledDeltaTime;
+            if(time_scale_now > 0.2f){
+                Time.timeScale = 1;
+                time_scale_mode = false;
             }
-    }
-
-    public void HPSet(float HP)
-    {
-        if(HP > 0)
-        {
-            this.HP = HP;
-            sliderHP.value = this.HP / 100.0f;
+        }else{
+            time_scale_now = 0;
         }
-    }
-    public void Attacked(float down, Vector2 KnockPower)
-    {
-        BlockDefense = down;
 
-        if (player_controller_script.Dead || player_move_script.RollMode)
-        {
-            return;
+        float timeNow = Time.deltaTime;
+        // ImageHPInto.fillAmount = HP / 100.0f;
+        if(ImageSpecialInto != null){
+            ImageSpecialInto.DOFillAmount(SpecialAttackRange / 100.0f, 0.1f).SetEase(Ease.Linear).SetLink(this.gameObject).SetUpdate(true);
         }
-        Attacked_mode = true;
+
+        if (ImageSteminaInto != null){
+            ImageSteminaInto.DOFillAmount(SteminaRange / MaxStemina, 0.1f).SetEase(Ease.Linear).SetLink(this.gameObject).SetUpdate(true);
+        }
+        if(Attacked_mode){
+            AttackedProgressTimeNow += Time.deltaTime;
+            rigid.velocity = Vector2.zero;
+            if(AttackedProgressTimeNow > WaitAnimationTimeHurt + 0.2f){
+                my_move_permit.MoveGO();
+                Attacked_mode = false;
+                AttackedThrough = false;
+                AttackedProgressTimeNow = 0;
+            }
+        }
         if (HP > 0)
         {
-            if (!player_controller_script.BlockMode)
+            if(this.transform.position.y < DeadTransformPositionY)
             {
-                HP -= (down - Defense);
+                charactor_move_permit.StopGO();
+                Attacked(HP);
             }
-            else
-            {
-                HP -= (down - BlockDefense);
+        }
+        stemina_increase_time_now += Time.deltaTime;
+        if(!PermitSteminaIncreaseMode){
+            PermitSteminaIncreaseModeChangeTimeNow += Time.deltaTime;
+            if(PermitSteminaIncreaseModeChangeTimeNow > PermitSteminaIncreaseModeChangeTime){
+                PermitSteminaIncreaseMode = true;
+                PermitSteminaIncreaseModeChangeTimeNow = 0;
             }
-            sliderHP.value = HP / 100.0f;
-            if(HP <= 0)
+        }
+        if(stemina_increase_time_now > StaminaIncreaseTime && PermitSteminaIncreaseMode){
+            SteminaRangeSet(SteminaIncreaseRange);
+            stemina_increase_time_now = 0;
+        }
+        if(HP <= 0)
+        {
+            if (!Death)
             {
-                //死んだら？
-                if (once)
-                {
-                    audio_play_script = DeadSoundObject.GetComponent<AudioPlayScript>();
-                    //死んだときのイベントを書く
-                    player_controller_script.Dead = true;
-                    anim.SetTrigger("Death");
-                    rigid.bodyType = RigidbodyType2D.Static;
-                    audio_play_script.AudioPlay(0f);
-                    player_controller_script.ResetAttacks();
+                Debug.Log("------------SINDAAAAAAAAAAaa-------------------");
+                audio_play_script = DeadSoundObject.GetComponent<AudioPlayScript>();
+                Death = true;
+                DeathEvent.Invoke();
+                audio_play_script.AudioPlay(0f);
+                if(DeadEvent){
                     StartCoroutine(SceneMoveTimeWait(1.5f));
-                    once = false;
+                }
+                anim.SetTrigger("Death");
+            }
+            my_move_permit.Stop.Invoke();
+        }
+        if (ItemUsedEffectStart)
+        {
+            ItemUsedEffectMeasureTimeNow += Time.deltaTime;
+            charactor_move_permit.StopGO();
+            if (UseEffectAnimOnce == false)
+            {
+                UseEffectAnim.Play(ItemUsedEffectName);
+                UseEffectAnimOnce = true;
+            }
+            if (ItemUsedEffectMeasureTimeNow > AnimatorPlus.GetAnimationClipLength(UseEffectAnim, ItemUsedEffectName))
+            {
+                charactor_move_permit.MoveGO();
+                ItemUsedEffectMeasureTimeNow = 0;
+                UseEffectAnim.gameObject.SetActive(false);
+                UseEffectAnimOnce = false;
+                ItemUsedEffectStart = false;
+            }
+        }
+
+    }
+
+    void FixedUpdate()
+    {
+
+    }
+
+    public bool StatusSet(Dictionary<string, float> status){
+        foreach(KeyValuePair<string, float> stat in status){
+            string paramName = stat.Key;
+            if(stat.Value > 0){
+                if(paramName == "Defense"){
+                    this.Defense = stat.Value;
+                    UseEffectAnim.gameObject.SetActive(true);
+                    ItemUsedEffectStart = true;
+                    ItemUsedEffectName = "Defense";
+                    return true;
+                }else if(paramName == "Attack"){
+                    this.Attack = stat.Value;
+                    UseEffectAnim.gameObject.SetActive(true);
+
+                    ItemUsedEffectStart = true;
+                    ItemUsedEffectName = "Attack";
+                    return true;
+                }else if(paramName == "HP"){
+                    if(this.HP > 0){
+                        if (stat.Value > 100){
+                            UseEffectAnim.gameObject.SetActive(true);
+                            ItemUsedEffectStart = true;
+                            ItemUsedEffectName = "HpUp_1";
+                            this.HP = 100.0f;
+                            return false;
+                        }else{
+                            this.HP = stat.Value;
+                            UseEffectAnim.gameObject.SetActive(true);
+                            ItemUsedEffectStart = true;
+                            ItemUsedEffectName = "HpUp_1";
+                            return true;
+                        }
+                        
+                    }
                 }
             }
-            if (!animation_mode)
-            {
-                audio_play_script = AttackedSoundObject.GetComponent<AudioPlayScript>();
-                player_controller_script.ResetAttacks();
+        }
+        return false;
+    }
+
+    public void Attacked(float down, GameObject attack_man = null)
+    {
+        if (!gard_parry_controller.ParryAnimationEnd)
+        {
+            gard_parry_controller.GardAttacked(attack_man);
+        }
+        if (!AttackedPermit || !gard_parry_controller.ParryAnimationEnd)
+        {
+            return;
+        }
+        ImageHPIntoYellow.DOFillAmount(HP / MaxHP, 1f).SetEase(Ease.Linear).SetLink(ImageHPIntoYellow.gameObject).SetUpdate(true);
+        ImageHPIntoRed.DOFillAmount(HP / MaxHP, 0.1f).SetEase(Ease.Linear).SetLink(ImageHPIntoRed.gameObject).SetUpdate(true);
+        if (!NextAttackedNone){
+
+            StartCoroutine(TimeWaitAttacked(down));
+        }
+        
+        if(NextAttackedNone){
+            NextAttackedNone = false;
+        }
+    }
+
+
+
+
+    public IEnumerator TimeWaitAttacked(float down){
+        yield return null;
+        AttackedThrough = true;
+        
+        if(NextAttackedNone || !gard_parry_controller.ParryAnimationEnd)
+        {
+            yield break;
+        }
+        if (Death)
+        {
+            yield break;
+        }
+        hit_effect_active_script.ActiveOn();
+        HP -= (down);
+        my_move_permit.StopGO();
+        Attacked_mode = true;
+        if (!animation_mode)
+        {
+            audio_play_script = AttackedSoundObject.GetComponent<AudioPlayScript>();
+            if(!player_skill_controller.AttackDownNow){
                 animation_mode = true;
-                player_controller_script.BlockPermit = false;
-                anim.SetTrigger("Hurt");
-                player_controller_script.BlockPermit = true;
-                StartCoroutine(AnimationTimeChange());
-                DamageEvent();
-                rigid.AddForce(new Vector2(-1 * this.transform.localScale.x * KnockPower.x, KnockPower.y));
+                if (!DoClimbScript.WallOn && !DoClimbScript.IsHitOnWall && !DoClimbScript.ClimbUpMode)
+                {
+                    anim.SetTrigger("Hurt");
+                }
             }
-        }
-        else
-        {
-            //死んだら
-            if (once)
-            {
-                audio_play_script = DeadSoundObject.GetComponent<AudioPlayScript>();
-                //死んだときのイベントを書く
-                player_controller_script.Dead = true;
-                anim.SetTrigger("Death");
-                rigid.bodyType = RigidbodyType2D.Static;
-                audio_play_script.AudioPlay(0f);
-                player_controller_script.ResetAttacks();
-                StartCoroutine(SceneMoveTimeWait(1.5f));
-                once = false;
-            }
-        }
 
+            StartCoroutine(AnimationTimeChange());
+        }
+        
+        
+        AttackedEvent.Invoke();
+        yield return null;
     }
 
-    public void SliderAttackSpecialSet(float value)
-    {
-        sliderSpecialAttack.value += value;
-        if(sliderSpecialAttack.value == 1)
-        {
-
-            player_controller_script.time = 0;
-            SpecialAttackPermit = true;
+    public bool SteminaCheck(float stemina){
+        if(SteminaRange - Mathf.Abs(stemina) > 0){
+            return true;
+        }else{
+            return false;
         }
     }
-
-    public void SliderAttackDownSpecialSet(float value)
-    {
-        sliderSpecialAttack.value -= value;
-        if (sliderSpecialAttack.value == 0)
-        {
-            //スペシャル攻撃モードがオフになったら
-            SpecialStatusReset();
-            player_controller_script.time_2 = 0;
-
-            SpecialAttackMode = false;
+    public void SteminaRangeSet(float stemina){
+        SteminaRange = Mathf.Clamp(SteminaRange + stemina, 0, MaxStemina);
+        PermitSteminaIncreaseModeChangeTimeNow = 0;
+        if(stemina < 0){
+            PermitSteminaIncreaseMode = false;
         }
-    }
-    public void SpecialStatusReset()
-    {
-        Attack = InitAttack;
-        player_move_script.speed = player_move_script.speedInit;
-        this.gameObject.GetComponent<SpriteRenderer>().material.SetColor("_Color", player_controller_script.Myinitcolor);
-    }
-    public void AnimationModeChange()
-    {
-        //animation_mode = false;
     }
 
     public IEnumerator AnimationTimeChange()
     {
-        yield return new WaitForSeconds(0.5f);
+        yield return new WaitForSeconds(0.2f);
         animation_mode = false;
+        yield return null;
     }
 
     IEnumerator SceneMoveTimeWait(float Time)
@@ -206,16 +375,4 @@ public class PlayerStatus : MonoBehaviour
         SceneManager.LoadScene("GameOver");
     }
 
-    public void DamageEvent()
-    {
-        if (!player_controller_script.Attack1 || !player_controller_script.Attack2 || !player_controller_script.Attack3 && player_controller_script.AttackEnd)
-        {
-
-            player_controller_script.Attack1 = false;
-            player_controller_script.Attack2 = false;
-            player_controller_script.Attack3 = false;
-            player_controller_script.AttackEnd = true;
-
-        }
-    }
 }
