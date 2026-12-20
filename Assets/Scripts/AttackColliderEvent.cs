@@ -6,104 +6,384 @@ using UnityEngine.UI;
 public class AttackColliderEvent : MonoBehaviour
 {
     [SerializeField]
-    public enum AttackToPlayerOrEnemy
+    public enum AttackToOr
     {
         Enemy,
-        Player
+        Player,
+        Boss
     }
-    public AttackToPlayerOrEnemy attackToPlayerOrEnemy;
+    public enum MineStatus
+    {
+        Player,
+        Enemy,
+        Boss
+    }
+    public AttackToOr Attackto_or;
+    public MineStatus mine_status;
     public Vector2 ColliderOffSet;
     public Vector2 ColliderSize;
 
+    public string parent_tag;
+
+    public Vector2 KnockPower;
+
+    public float Attack;
+
+    public bool StartHideMe = false;
+    GameObject BossController;
+
     BoxCollider2D boxCollider;
-    PlayerControllerScript PlayerControllerScript;
+    PlayerSwordManControllerScript PlayerControllerScript;
+    PlayerGunManControllerScript PlayerGunManControllerScript;
+
+    KingBossControllerScript KingBossController;
     EnemyBossSimilarPlayerControllerScript EnemyBossSimilarPlayerControllerScript;
     PlayerStatus player_status;
+    PlayerStatusGunMan player_status_gun_man;
+
     EnemyStatus enemy_status;
     BossStatusSimilarPlayer boss_status_player_similar;
     GunBossStatusScript gun_boss_status;
 
+    KingBossStatusScript king_boss_status;
+
+    GameControllerScript game_controller_script;
+
     public GameObject ExplosionObject;
+    public GameObject EnemyObject;
+
+    GameObject Player;
+    GameObject GameController;
+
+    public bool CollisionStayMode = false;
+
     // Start is called before the first frame update
     void Start()
     {
         boxCollider = this.gameObject.GetComponent<BoxCollider2D>();
         ColliderOffSet = boxCollider.offset;
         ColliderSize = boxCollider.size;
-        if(AttackToPlayerOrEnemy.Enemy == attackToPlayerOrEnemy)
+        GameController = GameObject.FindWithTag("GameController");
+
+        game_controller_script = GameController.GetComponent<GameControllerScript>();
+        Player = GameObject.FindWithTag("Player");
+
+        if(this.transform.root.gameObject != null && this.transform.root.gameObject.tag != "Untagged"){
+            parent_tag = this.transform.root.tag;
+        }else if(this.transform.parent.gameObject != null && this.transform.parent.gameObject.tag != "Untagged"){
+            parent_tag = this.transform.parent.gameObject.tag;
+        }
+
+        if(game_controller_script.player_now_skin == GameControllerScript.PlayerNowSkin.SwordMan)
         {
-            PlayerControllerScript = GameObject.FindWithTag("Player").GetComponent<PlayerControllerScript>();
+            PlayerControllerScript = Player.GetComponent<PlayerSwordManControllerScript>();
+        }else if(game_controller_script.player_now_skin == GameControllerScript.PlayerNowSkin.GunMan)
+        {
+            PlayerGunManControllerScript = Player.GetComponent<PlayerGunManControllerScript>();
+        }
+
+        if (AttackToOr.Boss == Attackto_or || AttackToOr.Enemy == Attackto_or)
+        {
+            if(mine_status == MineStatus.Player)
+            {
+                this.gameObject.SetActive(false);
+                player_status = Player.GetComponent<PlayerStatus>();
+                player_status_gun_man = Player.GetComponent<PlayerStatusGunMan>();
+            }
+        }else if(AttackToOr.Player == Attackto_or)
+        {
+            // if(mine_status == MineStatus.Boss)
+            // {
+            //     EnemyBossSimilarPlayerControllerScript = EnemyBossSimilarPlayerControllerScript.enemy_boss_controller;
+            //     if(EnemyBossSimilarPlayerControllerScript != null){
+            //         boss_status_player_similar = EnemyBossSimilarPlayerControllerScript.enemy_boss_controller.gameObject.GetComponent<BossStatusSimilarPlayer>();
+            //     }
+            //     king_boss_status = KingBossStatusScript.king_boss_status;
+            //     KingBossController = KingBossStatusScript.king_boss_status.gameObject.GetComponent<KingBossControllerScript>();
+                
+            //     gun_boss_status = GunBossStatusScript.gun_boss_status;
+            // }else if(mine_status == MineStatus.Enemy)
+            // {
+
+            // }
+
+        }
+        if(StartHideMe){
             this.gameObject.SetActive(false);
-            player_status = GameObject.FindWithTag("Player").GetComponent<PlayerStatus>();
-        }else if(AttackToPlayerOrEnemy.Player == attackToPlayerOrEnemy)
-        {
-            EnemyBossSimilarPlayerControllerScript = EnemyBossSimilarPlayerControllerScript.enemy_boss_controller;
-            boss_status_player_similar = EnemyBossSimilarPlayerControllerScript.enemy_boss_controller.gameObject.GetComponent<BossStatusSimilarPlayer>();
         }
     }
 
     // Update is called once per frame
     void Update()
     {
+        if (PlayerControllerScript == null && player_status == null && PlayerGunManControllerScript == null && player_status_gun_man == null)
+        {
+            Player = GameObject.FindWithTag("Player");
+            player_status = Player.GetComponent<PlayerStatus>();
+            player_status_gun_man = Player.GetComponent<PlayerStatusGunMan>();
+            PlayerControllerScript = Player.GetComponent<PlayerSwordManControllerScript>();
+            PlayerGunManControllerScript = Player.GetComponent<PlayerGunManControllerScript>();
 
+            EnemyBossSimilarPlayerControllerScript = EnemyBossSimilarPlayerControllerScript.enemy_boss_controller;
+            if (EnemyBossSimilarPlayerControllerScript.enemy_boss_controller != null)
+            {
+                boss_status_player_similar = EnemyBossSimilarPlayerControllerScript.enemy_boss_controller.gameObject.GetComponent<BossStatusSimilarPlayer>();
+            }
+            gun_boss_status = GunBossStatusScript.gun_boss_status;
+            if(KingBossStatusScript.king_boss_status != null){
+                king_boss_status = KingBossStatusScript.king_boss_status;
+                KingBossController = KingBossStatusScript.king_boss_status.gameObject.GetComponent<KingBossControllerScript>();
+            }
+        }
     }
     private void OnTriggerEnter2D(Collider2D collision)
     {
-
-        if (collision.CompareTag("Enemy"))
+        if (mine_status == MineStatus.Player)
         {
-            //敵がダメージを受けたとき。
-            enemy_status  = collision.gameObject.GetComponent<EnemyStatus>();
+            KingBossController = collision.gameObject.GetComponent<KingBossControllerScript>();
+            EnemyBossSimilarPlayerControllerScript = collision.gameObject.GetComponent<EnemyBossSimilarPlayerControllerScript>();
             boss_status_player_similar = collision.gameObject.GetComponent<BossStatusSimilarPlayer>();
             gun_boss_status = collision.gameObject.GetComponent<GunBossStatusScript>();
-
-            if (enemy_status != null)
+            king_boss_status = collision.gameObject.GetComponent<KingBossStatusScript>();
+            if (collision.CompareTag("Enemy"))
             {
-                PlayerControllerScript.AttackColliderMode = true;
-                enemy_status.Damage = true;
-                collision.gameObject.GetComponent<AudioSource>().Play();
-                collision.gameObject.GetComponent<ChaseToPlayer>().WalkMode = false;
-                if (player_status.SpecialAttackMode)
+                enemy_status = collision.gameObject.GetComponent<EnemyStatus>();
+                if (enemy_status != null)
                 {
-                    Instantiate(ExplosionObject, collision.gameObject.transform.position, Quaternion.identity);
+                    if (PlayerControllerScript != null)
+                    {
+                        PlayerControllerScript.AttackColliderMode = true;
+                    }
+                    else if(PlayerGunManControllerScript != null)
+                    {
+                        PlayerGunManControllerScript.AttackColliderMode = true;
+                    }
+                    enemy_status.Damage = true;
+                    // collision.gameObject.GetComponent<AudioSource>().Play();
+                    collision.gameObject.GetComponent<ChaseToPlayer>().WalkMode = false;
+                    enemy_status.Attacked(Attack, KnockPower);
                 }
-                enemy_status.Attacked(player_status.Attack);
             }
-            if(gun_boss_status != null)
+            if (collision.CompareTag("Boss"))
             {
-                //BOSSGUNのスクリプト実行
-                gun_boss_status.Damage = true;
-                //gun_boss_status.gameObject.GetComponent<GunBossMoveScript>().MoveMode = false;
-                if (player_status.SpecialAttackMode)
+                //ボスがダメージを受けたとき。
+                KingBossController = collision.gameObject.GetComponent<KingBossControllerScript>();
+                EnemyBossSimilarPlayerControllerScript = collision.gameObject.GetComponent<EnemyBossSimilarPlayerControllerScript>();
+                boss_status_player_similar = collision.gameObject.GetComponent<BossStatusSimilarPlayer>();
+                gun_boss_status = collision.gameObject.GetComponent<GunBossStatusScript>();
+                king_boss_status = collision.gameObject.GetComponent<KingBossStatusScript>();
+                //GunMan
+                if (gun_boss_status != null)
                 {
-                    Instantiate(ExplosionObject, collision.gameObject.transform.position, Quaternion.identity);
-                }
-                gun_boss_status.Attacked(player_status.Attack);
-            }
-            if(boss_status_player_similar != null)
-            {
-                boss_status_player_similar.Damage = true;
-                PlayerControllerScript.AttackColliderMode = true;
+                    //BOSSGUNのスクリプト実行
+                    gun_boss_status.Damage = true;
 
-                boss_status_player_similar.gameObject.GetComponent<EnemyBossSimilarPlayerMoveScript>().MoveMode = false;
-                if (player_status.SpecialAttackMode)
+                    gun_boss_status.Attacked(Attack);
+                }
+                //SwordMan
+                if (boss_status_player_similar != null)
                 {
-                    Instantiate(ExplosionObject, collision.gameObject.transform.position, Quaternion.identity);
-                }
-                boss_status_player_similar.Attacked(player_status.Attack);
-            }
+                    boss_status_player_similar.Damage = true;
+                    if(PlayerControllerScript != null)
+                    {
+                        PlayerControllerScript.AttackColliderMode = true;
+                    }else if(PlayerGunManControllerScript != null)
+                    {
+                        PlayerGunManControllerScript.AttackColliderMode = true;
+                    }
 
+                    boss_status_player_similar.gameObject.GetComponent<EnemyBossSimilarPlayerMoveScript>().MoveMode = false;
+                    boss_status_player_similar.Attacked(Attack);
+                }
+
+                //King
+                if(king_boss_status != null){
+                    king_boss_status.Damage = true;
+
+                    if(PlayerControllerScript != null)
+                    {
+                        PlayerControllerScript.AttackColliderMode = true;
+                    }else if(PlayerGunManControllerScript != null)
+                    {
+                        PlayerGunManControllerScript.AttackColliderMode = true;
+                    }
+
+                    king_boss_status.gameObject.GetComponent<KingBossMoveScript>().MoveMode = false;
+                    king_boss_status.Attacked(Attack);
+                }
+
+            }
         }
-        if(collision.CompareTag("Player") && EnemyBossSimilarPlayerControllerScript != null)
+        if (mine_status == MineStatus.Boss && !CollisionStayMode)
         {
-            // SimilarBossPlayerの攻撃
-            EnemyBossSimilarPlayerControllerScript.AttackColliderMode = true;
-            PlayerStatus player_status = collision.gameObject.GetComponent<PlayerStatus>();
-            if (EnemyBossSimilarPlayerControllerScript.SpecialAttackMode)
+            KingBossController = this.gameObject.transform.parent.transform.parent.GetComponent<KingBossControllerScript>();
+            EnemyBossSimilarPlayerControllerScript = this.gameObject.transform.parent.transform.parent.GetComponent<EnemyBossSimilarPlayerControllerScript>();
+            boss_status_player_similar = this.gameObject.transform.parent.transform.parent.GetComponent<BossStatusSimilarPlayer>();
+            gun_boss_status = this.gameObject.transform.parent.transform.parent.GetComponent<GunBossStatusScript>();
+            king_boss_status = this.gameObject.transform.parent.transform.parent.GetComponent<KingBossStatusScript>();
+            // Bossの攻撃！！
+            if (collision.CompareTag("Player"))
             {
-                Instantiate(ExplosionObject, collision.gameObject.transform.position, Quaternion.identity);
+                // SimilarBossPlayerの攻撃
+                PlayerStatus player_status = collision.gameObject.GetComponent<PlayerStatus>();
+                
+                PlayerStatusGunMan player_status_gun_man = collision.gameObject.GetComponent<PlayerStatusGunMan>();
+                if(player_status != null)
+                {
+                    if (EnemyBossSimilarPlayerControllerScript != null)
+                    {
+                        if(!player_status.GetComponent<PlayerMoveScript>().RollMode){
+                            EnemyBossSimilarPlayerControllerScript.AttackColliderMode = true;
+                        }
+                    }
+
+                    if(KingBossController != null){
+                        if(!player_status.GetComponent<PlayerMoveScript>().RollMode){
+                            KingBossController.AttackColiderMode = true;
+                        }
+                    }
+
+                    if (!player_status.BlockDefenseHere)
+                    {
+                        player_status.Attacked(Attack, KnockPower);
+
+                    }
+
+                    player_status.BlockDefenseHere = false;
+
+
+
+                }else if(player_status_gun_man != null){
+                    if (EnemyBossSimilarPlayerControllerScript != null)
+                    {
+                        if(!player_status_gun_man.GetComponent<PlayerGunManMoveScript>().RollMode){
+                            EnemyBossSimilarPlayerControllerScript.AttackColliderMode = true;
+                        }
+                        EnemyBossSimilarPlayerControllerScript.AttackColliderMode = true;
+                        
+                    }
+                    if(KingBossController != null){
+                        if(!player_status_gun_man.GetComponent<PlayerGunManMoveScript>().RollMode){
+                            KingBossController.AttackColiderMode = true;
+                        }
+                    }
+                    player_status_gun_man.Attacked(Attack, KnockPower);
+                }
+
             }
-            player_status.Attacked(EnemyBossSimilarPlayerControllerScript.gameObject.GetComponent<BossStatusSimilarPlayer>().Attack, boss_status_player_similar.KnockPower);
+        }
+        if (mine_status == MineStatus.Enemy)
+        {
+            if (EnemyObject != null && Attackto_or == AttackToOr.Player && !CollisionStayMode)
+            {
+                if (collision.gameObject.CompareTag("Player"))
+                {
+                    enemy_status = EnemyObject.GetComponent<EnemyStatus>();
+
+                    //Enemyの攻撃
+                    PlayerStatus player_status = collision.gameObject.GetComponent<PlayerStatus>();
+                    player_status_gun_man = collision.gameObject.GetComponent<PlayerStatusGunMan>();
+                    if(player_status != null)
+                    {
+                        if (!player_status.BlockDefenseHere)
+                        {
+                            player_status.Attacked(Attack, KnockPower);
+                        }
+                    }else if(player_status_gun_man != null)
+                    {
+                        player_status_gun_man.Attacked(Attack, KnockPower);
+                    }
+
+                }
+            }
+        }
+    }
+    private void OnCollisionStay2D(Collision2D other) {
+    }
+    private void OnTriggerStay2D(Collider2D collision)
+    {
+        if (mine_status == MineStatus.Enemy)
+        {
+            if (EnemyObject != null && Attackto_or == AttackToOr.Player && CollisionStayMode)
+            {
+                if (collision.gameObject.CompareTag("Player"))
+                {
+                    enemy_status = EnemyObject.GetComponent<EnemyStatus>();
+
+                    //Enemyの攻撃
+                    PlayerStatus player_status = collision.gameObject.GetComponent<PlayerStatus>();
+                    player_status_gun_man = collision.gameObject.GetComponent<PlayerStatusGunMan>();
+                    if(player_status != null)
+                    {
+                        if (!player_status.BlockDefenseHere)
+                        {
+                            player_status.Attacked(Attack, KnockPower);
+                        }
+                    }else if(player_status_gun_man != null)
+                    {
+                        player_status_gun_man.Attacked(Attack, KnockPower);
+                    }
+
+                }
+            }
+        }
+        if (mine_status == MineStatus.Boss && CollisionStayMode)
+        {
+            KingBossController = this.gameObject.transform.parent.transform.parent.GetComponent<KingBossControllerScript>();
+            EnemyBossSimilarPlayerControllerScript = this.gameObject.transform.parent.transform.parent.GetComponent<EnemyBossSimilarPlayerControllerScript>();
+            boss_status_player_similar = this.gameObject.transform.parent.transform.parent.GetComponent<BossStatusSimilarPlayer>();
+            gun_boss_status = this.gameObject.transform.parent.transform.parent.GetComponent<GunBossStatusScript>();
+            king_boss_status = this.gameObject.transform.parent.transform.parent.GetComponent<KingBossStatusScript>();
+            // Bossの攻撃！！
+            if (collision.CompareTag("Player"))
+            {
+                // SimilarBossPlayerの攻撃
+                PlayerStatus player_status = collision.gameObject.GetComponent<PlayerStatus>();
+                
+                PlayerStatusGunMan player_status_gun_man = collision.gameObject.GetComponent<PlayerStatusGunMan>();
+                if(player_status != null)
+                {
+                    if (EnemyBossSimilarPlayerControllerScript != null)
+                    {
+                        if(!player_status.GetComponent<PlayerMoveScript>().RollMode){
+                            EnemyBossSimilarPlayerControllerScript.AttackColliderMode = true;
+                        }
+                    }
+
+                    if(KingBossController != null){
+                        if(!player_status.GetComponent<PlayerMoveScript>().RollMode){
+                            KingBossController.AttackColiderMode = true;
+                        }
+                    }
+
+                    if (!player_status.BlockDefenseHere)
+                    {
+                        player_status.Attacked(Attack, KnockPower);
+
+                    }
+
+                    player_status.BlockDefenseHere = false;
+
+
+
+                }else if(player_status_gun_man != null){
+                    if (EnemyBossSimilarPlayerControllerScript != null)
+                    {
+                        if(!player_status_gun_man.GetComponent<PlayerGunManMoveScript>().RollMode){
+                            EnemyBossSimilarPlayerControllerScript.AttackColliderMode = true;
+                        }
+                        EnemyBossSimilarPlayerControllerScript.AttackColliderMode = true;
+                        
+                    }
+                    if(KingBossController != null){
+                        if(!player_status_gun_man.GetComponent<PlayerGunManMoveScript>().RollMode){
+                            KingBossController.AttackColiderMode = true;
+                        }
+                    }
+                    player_status_gun_man.Attacked(Attack, KnockPower);
+                }
+
+            }
         }
 
     }
@@ -122,4 +402,13 @@ public class AttackColliderEvent : MonoBehaviour
             boxCollider.isTrigger = true;
         }
     }
+
+    public void OneColliderChange(){
+        Destroy(boxCollider);
+        boxCollider = this.gameObject.AddComponent<BoxCollider2D>();
+        boxCollider.size = ColliderSize;
+        boxCollider.offset = ColliderOffSet;
+        boxCollider.isTrigger = true;
+    }
+
 }

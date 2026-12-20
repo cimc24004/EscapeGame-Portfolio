@@ -60,7 +60,9 @@ public class EnemyBossSimilarPlayerControllerScript : MonoBehaviour
     public bool BlockGo = false;
 
     GameObject Player;
-    PlayerControllerScript player_controller;
+    PlayerSwordManControllerScript player_controller;
+    PlayerGunManControllerScript player_gun_man_controller;
+
     EnemyBossSimilarPlayerMoveScript similar_boss_move_script;
     // Start is called before the first frame update
     void Start()
@@ -77,8 +79,10 @@ public class EnemyBossSimilarPlayerControllerScript : MonoBehaviour
         Attack3_collider_toggle.isOn = false;
 
         Player = GameObject.FindWithTag("Player");
-        player_controller = Player.GetComponent<PlayerControllerScript>();
+        player_controller = Player.GetComponent<PlayerSwordManControllerScript>();
+        player_gun_man_controller = Player.GetComponent<PlayerGunManControllerScript>();
         similar_boss_move_script = GetComponent<EnemyBossSimilarPlayerMoveScript>();
+        GardObject.SetActive(false);
     }
 
     private void Awake()
@@ -89,7 +93,10 @@ public class EnemyBossSimilarPlayerControllerScript : MonoBehaviour
     void Update()
     {
 
-
+        if(Player == null)
+        {
+            Player = GameObject.FindWithTag("Player");
+        }
         if (Dead)
         {
             AttackPermit = false;
@@ -110,25 +117,40 @@ public class EnemyBossSimilarPlayerControllerScript : MonoBehaviour
         if (Vector2.Distance(this.transform.position, Player.transform.position) < 2)
         {
             //プレイヤーと近い状態
-
-            if (!player_controller.AttackEnd)
+            if(player_controller != null)
             {
-                //近いし、もし向こうが攻撃してきていたらガードする(Randomに)
-                int r = Random.Range(1, 5);
-                if(r == 1)
+                if (!player_controller.AttackEnd)
                 {
-                    BlockGo = true;
+                    //近いし、もし向こうが攻撃してきていたらガードする(Randomに)
+                    int r = Random.Range(1, 5);
+                    if (r == 1)
+                    {
+                        BlockGo = true;
+                    }
+                }
+            }else if(player_gun_man_controller != null)
+            {
+                if (!player_gun_man_controller.AttackEnd)
+                {
+                    //近いし、もし向こうが攻撃してきていたらガードする(Randomに)
+                    int r = Random.Range(1, 5);
+                    if (r == 1)
+                    {
+                        BlockGo = true;
+                    }
                 }
             }
+
             similar_boss_move_script.MoveMode = false;
             AttackGoMode = true;
         }
         else if (Vector2.Distance(this.transform.position, Player.transform.position) > 2)
         {
+            //プレイヤーと近くはない状態
             similar_boss_move_script.MoveMode = true;
 
-            //プレイヤーと近くはない状態
             AttackGoMode = false;
+            // ResetAttacks();
         }
         if (AttackGoMode && Attack1 == false && Attack2 == false && Attack3 == false && AttackEnd == true && !BlockMode) {
             //anim.SetBool("Attack1", true);

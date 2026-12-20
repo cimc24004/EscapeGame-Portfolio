@@ -1,19 +1,25 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 public class GardObjectColliderScript : MonoBehaviour
 {
-    PlayerControllerScript player_controller_script;
+    AttackColliderEvent attack_colider_event;
+    PlayerSwordManControllerScript player_controller_script;
     PlayerStatus player_status;
     GameObject Parent;
     public bool GardCollider;
+    GameObject Boss;
     // Start is called before the first frame update
     void Start()
     {
-        player_controller_script = GameObject.FindWithTag("Player").GetComponent<PlayerControllerScript>();
+        player_controller_script = GameObject.FindWithTag("Player").GetComponent<PlayerSwordManControllerScript>();
         player_status = GameObject.FindWithTag("Player").GetComponent<PlayerStatus>();
         Parent = this.transform.parent.gameObject;
+        SceneManager.sceneLoaded += SceneLoaded;
+        this.gameObject.SetActive(false);
+        Boss = GameObject.FindWithTag("Boss");;
     }
 
     // Update is called once per frame
@@ -21,77 +27,95 @@ public class GardObjectColliderScript : MonoBehaviour
     {
         
     }
-    private void OnCollisionStay2D(Collision2D collision)
+
+    void SceneLoaded(Scene scene, LoadSceneMode mode)
     {
-        if (collision.gameObject.tag == "Enemy")
+        if (GameObject.FindWithTag("BossController") != null)
         {
-            player_status.GardAttacked(collision.gameObject.transform.localScale.x);
-            GardCollider = true;
-        }
-
-        if(collision.gameObject.tag == "AttackColliderObject")
-        {
-           this.transform.parent.gameObject.gameObject.GetComponent<BossStatusSimilarPlayer>().GardAttacked();
-
-            GardCollider = true;
-
-        }
-        if (collision.gameObject.tag == "Bullet")
-        {
-            GardCollider = true;
-
         }
     }
+    // private void OnCollisionStay2D(Collision2D collision)
+    // {
+    //     if (collision.gameObject.tag == "AttackColliderObject")
+    //     {
+    //         if (player_status != null)
+    //         {
+    //             // boss_get.BossGet.gameObject.GetComponent<BossStatusSimilarPlayer>().GardAttacked();
+    //             player_status.BlockDefenseHere = true;
+    //             GardCollider = true;
+    //             Boss.GetComponent<BossStatusSimilarPlayer>().GardAttacked();
 
-    private void OnCollisionExit2D(Collision2D collision)
+    //         }
+    //     }
+
+    // }
+
+    // private void OnCollisionExit2D(Collision2D collision)
+    // {
+    //     if (collision.gameObject.tag == "AttackColliderObject")
+    //     {
+    //         GardCollider = false;
+
+    //     }
+    //     if (collision.gameObject.tag == "Bullet")
+    //     {
+    //         GardCollider = false;
+    //     }
+    // }
+
+    private void OnTriggerEnter2D(Collider2D collision)
     {
-        if (collision.gameObject.tag == "Enemy")
+        if (collision.gameObject.tag == "Bullet")
         {
-            GardCollider = false;
+            BulletScript bullet_script = collision.gameObject.GetComponent<BulletScript>();
+            if(player_status != null)
+            {
+                player_status.BlockDefenseHere = true;
+                player_status.GardAttacked(bullet_script.x, bullet_script.KnockPower);
+                Destroy(collision.gameObject);
+                GardCollider = true;
+                player_status.BlockDefenseHere = false;
+            }
         }
 
         if (collision.gameObject.tag == "AttackColliderObject")
         {
-            GardCollider = false;
+            attack_colider_event = collision.gameObject.GetComponent<AttackColliderEvent>();
 
-        }
-        if (collision.gameObject.tag == "Bullet")
-        {
-            GardCollider = false;
+            if(attack_colider_event.parent_tag == "Boss" || attack_colider_event.parent_tag == "Enemy")
+            {
+                //敵類の攻撃だった場合
+                if (player_status != null)
+                {
+                    player_status.BlockDefenseHere = true;
+                    GardCollider = true;
+                    Debug.Log("ガードをしているかつ、攻撃を受けました From GardObjectColliderScript　始まりはここから-------STARTTTTTTTTTTTTTTTTTT");
+                    player_status.GardAttacked(player_status.transform.localScale.x * -1, attack_colider_event.KnockPower);
+                }
 
-        }
-    }
 
-    private void OnTriggerStay2D(Collider2D collision)
-    {
-
-        if (collision.gameObject.tag == "Enemy")
-        {
-            player_status.GardAttacked(collision.gameObject.transform.localScale.x);
-            GardCollider = true;
-        }
-
-        if (collision.gameObject.tag == "AttackColliderObject")
-        {
-            this.transform.parent.gameObject.gameObject.GetComponent<BossStatusSimilarPlayer>().GardAttacked();
-            GardCollider = true;
-
-        }
-        if (collision.gameObject.tag == "Bullet")
-        {
-            player_status.GardAttacked(collision.gameObject.transform.localScale.x);
-            GardCollider = true;
-
+            }
+            if (attack_colider_event.parent_tag == "Player")
+            {
+                //プレイヤーからの攻撃だった場合
+                GardCollider = true;
+                BossStatusSimilarPlayer boss_status_similar_player = Boss.GetComponent<BossStatusSimilarPlayer>();
+                if(boss_status_similar_player != null){
+                    boss_status_similar_player.GardAttacked(attack_colider_event.KnockPower);
+                }
+            }
         }
     }
-
     private void OnTriggerExit2D(Collider2D collision)
     {
         if (collision.gameObject.tag == "Enemy")
         {
             GardCollider = false;
         }
-
+        if(collision.gameObject.tag == "Boss")
+        {
+            GardCollider = false;
+        }
         if (collision.gameObject.tag == "AttackColliderObject")
         {
             GardCollider = false;
@@ -100,7 +124,8 @@ public class GardObjectColliderScript : MonoBehaviour
         if (collision.gameObject.tag == "Bullet")
         {
             GardCollider = false;
-
         }
     }
+
+
 }

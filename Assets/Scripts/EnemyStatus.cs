@@ -10,46 +10,100 @@ public class EnemyStatus : MonoBehaviour
     public float HP;
     public float Attack;
 
-    public Slider HPSlider;
-    PlayerControllerScript PlayerControllerScript;
-    PlayerStatus player_status;
+    public bool Dead;
 
-    public bool isGardCollision = false;
+    public bool DeadAnimationExist;
+
+    public PlayerSwordManControllerScript PlayerControllerScript;
+    public PlayerGunManControllerScript PlayerGunManControllerScript;
+    ChaseToPlayer chase_to_player;
+    public Vector2 KnockPower;
+
+    public GameObject[] AttackColliders;
+    PlayerStatus player_status;
+    PlayerStatusGunMan player_status_gun_man;
+
+    EnemyAnimationChange enemy_animation_change;
+
+    GameObject Player;
+
+
     // Start is called before the first frame update
     void Start()
     {
+        Player = GameObject.FindWithTag("Player");
         anim = GetComponent<Animator>();
         rigid = GetComponent<Rigidbody2D>();
-        PlayerControllerScript = GameObject.FindWithTag("Player").GetComponent<PlayerControllerScript>();
-        player_status = GameObject.FindWithTag("Player").GetComponent<PlayerStatus>();
-        this.gameObject.transform.GetChild(0).gameObject.GetComponent<Canvas>().worldCamera = Camera.main;
+        
+        PlayerControllerScript = Player.GetComponent<PlayerSwordManControllerScript>();
+        PlayerGunManControllerScript = Player.GetComponent<PlayerGunManControllerScript>();
+
+        chase_to_player = this.gameObject.GetComponent<ChaseToPlayer>();
+
+        player_status = Player.GetComponent<PlayerStatus>();
+        player_status_gun_man = Player.GetComponent<PlayerStatusGunMan>();
+
+        enemy_animation_change = this.gameObject.GetComponent<EnemyAnimationChange>();
+
+        foreach(GameObject AttackColider in AttackColliders){
+            AttackColliderEvent attack_colider_event = AttackColider.GetComponent<AttackColliderEvent>();
+            attack_colider_event.Attack = this.Attack;
+            attack_colider_event.KnockPower = this.KnockPower;
+        }
     }
 
     // Update is called once per frame
     void Update()
     {
+        if(Player == null)
+        {
+            Player = GameObject.FindWithTag("Player");
+        }
+        if (PlayerControllerScript == null && PlayerGunManControllerScript == null && player_status == null && player_status_gun_man == null)
+        {
+            PlayerControllerScript = Player.GetComponent<PlayerSwordManControllerScript>();
+            PlayerGunManControllerScript = Player.GetComponent<PlayerGunManControllerScript>();
+            player_status = Player.GetComponent<PlayerStatus>();
+            player_status_gun_man = Player.GetComponent<PlayerStatusGunMan>();
+
+        }
+
         if (HP <= 0)
         {
-            Invoke("AttackEvent", 0.2f);
+            rigid.velocity = Vector2.zero;
+            if(DeadAnimationExist){
+                if(enemy_animation_change != null){
+                    enemy_animation_change.anim_status = EnemyAnimationChange.AnimationStatus.Death;
+                }
+            }
+            Invoke("Deaded", 1f);
         }
-        if (isGardCollision)
+        if(enemy_animation_change == null)
         {
-            isGardCollision = false;
+            anim.SetBool("Damage", Damage);
+        }else{
+            if(Damage){
+                enemy_animation_change.anim_status = EnemyAnimationChange.AnimationStatus.Damage;
+                StartCoroutine(MoveTrue());
+            
+            }
         }
-        anim.SetBool("Damage", Damage);
+        if (this.transform.position.y <= -30)
+        {
+            HP--;
+        }
     }
 
 
-    public void Attacked(float Attacked)
+    public void Attacked(float Attacked, Vector2 KnockedPower)
     {
         Damage = true;
         StartCoroutine(DamageFalse());
         HP -= Attacked;
-        HPSlider.value = HP / 100.0f;
-        rigid.AddForce(new Vector2(PlayerControllerScript.gameObject.transform.localScale.x * player_status.KnockPower.x, player_status.KnockPower.y));
+        rigid.velocity = (new Vector2(this.transform.localScale.x * -1 * KnockedPower.x, KnockedPower.y));
     }
 
-    void AttackEvent()
+    void Deaded()
     {
         Destroy(this.gameObject);
     }
@@ -60,11 +114,9 @@ public class EnemyStatus : MonoBehaviour
         Damage = false;
     }
 
-    private void OnCollisionStay2D(Collision2D collision)
-    {
-        if (collision.gameObject.tag == "Player")
-        {
-            player_status.Attacked(Attack, Vector2.zero);
-        }
+    IEnumerator MoveTrue(){
+        yield return new WaitForSeconds(0.5f);
+        chase_to_player.WalkMode = true;
     }
+
 }

@@ -7,71 +7,111 @@ public class ChaseToPlayer : MonoBehaviour
     Animator anim;
     GameObject Player;
     public float speed;
+    public float InitSpeed;
+
+    
     private float rad;
     private Vector2 Position;
     Rigidbody2D rigid;
     public bool WalkMode;
     public bool GroundMode;
 
+    Vector2 DefaultLocalScale;
+    public bool PermitAnimationMove = true;
     Vector2 Forwards;
+
+    GameObject GroundCheck;
+    GroundCheckScript ground_check_script;
+
+    EnemyAnimationChange enemy_animation_change;
+
+    public bool Fly;
+    public bool StopExist;
+
+    public float MoveRange = 5;
+
     // Start is called before the first frame update
     void Start()
     {
         anim = GetComponent<Animator>();
         Player = GameObject.FindWithTag("Player");
         rigid = GetComponent<Rigidbody2D>();
+        if(!Fly){
+            GroundCheck = this.gameObject.transform.Find("GroundCheck").gameObject;
+            
+            if(GroundCheck == null)
+            {
+            }
+            ground_check_script = GroundCheck.GetComponent<GroundCheckScript>();
+        } 
+        DefaultLocalScale = this.transform.localScale;
+        enemy_animation_change = this.gameObject.GetComponent<EnemyAnimationChange>();
+        InitSpeed = speed;
     }
-
     // Update is called once per frame
     void Update()
     {
+        if(!Fly){
+            GroundMode = ground_check_script.Ground;
+        }
+        if(Player == null)
+        {
+            Player = GameObject.FindWithTag("Player");
+        }
         if (!WalkMode)
         {
             StartCoroutine(WalkModeTrue());
+            // 
         }
-        if(Player.transform.position.x - this.transform.position.x < 0)
+        if(Vector2.Distance(Player.transform.position, this.transform.position) <= MoveRange && Vector2.Distance(Player.transform.position, this.transform.position) >= 1 && WalkMode)
         {
-            this.transform.localScale = new Vector3(1, this.transform.localScale.y, 1);
-        }else if(Player.transform.position.x - this.transform.position.x > 0)
-        {
+            PermitAnimationMove = true;
+            // if (Mathf.Abs(Player.transform.position.y - this.transform.position.y) >= 0.1 && Mathf.Abs(Player.transform.position.y - this.transform.position.y) <= 1)
+            // {
+                if (Player.transform.position.x - this.transform.position.x < -0.01f)
+                {
+                    Forwards = new Vector2(-1 * speed, 0);
+                    this.transform.localScale = new Vector3(DefaultLocalScale.x * 1, this.transform.localScale.y, 1);
+                }
+                else if (Player.transform.position.x - this.transform.position.x > 0.01f)
+                {
+                    Forwards = new Vector2(1 * speed, 0);
+                    this.transform.localScale = new Vector3(DefaultLocalScale.x * -1, this.transform.localScale.y, 1);
+                }
+            // }
 
-            this.transform.localScale = new Vector3(-1, this.transform.localScale.y, 1);
-        }
-        if(Player.transform.position.x - this.transform.position.x > 0)
-        {
-            Forwards = new Vector2(1 * speed, 0);
-        }
-        else if(Player.transform.position.x - this.transform.position.x < 0)
-        {
-            Forwards = new Vector2(-1 * speed, 0);
+            // if(Mathf.Abs(Player.transform.position.y - this.transform.position.y) <= 0.6f){
+            //     speed = 0;
+            // }else if(Mathf.Abs(Player.transform.position.y - this.transform.position.y) > 0.6f){
+            //     Debug.Log("speedInitうするうう");
+            //     speed = InitSpeed;
+            // }
+
 
         }
-        if(WalkMode && GroundMode)
+        else
+        {
+            // PermitAnimationMove = false;
+        }
+        if (WalkMode && GroundMode || Fly && PermitAnimationMove)
         {
             rigid.velocity = Forwards;
-
-            anim.SetBool("Walk", WalkMode);
+            if(enemy_animation_change == null)
+            {
+            }
         }
+        if(!PermitAnimationMove){
+            rigid.velocity = Vector2.zero;
+            WalkMode = false;
+        }
+        anim.SetBool("Stop", PermitAnimationMove);
+        anim.SetBool("Walk", WalkMode);
     }
     private IEnumerator WalkModeTrue()
     {
         yield return new WaitForSeconds(1f);
         WalkMode = true;
+        
     }
 
-    private void OnCollisionStay2D(Collision2D collision)
-    {
-        if(collision.gameObject.tag == "Ground")
-        {
-            GroundMode = true;
-        }
-    }
-
-    private void OnCollisionExit2D(Collision2D collision)
-    {
-        if(collision.gameObject.tag == "Ground")
-        {
-            GroundMode = false;
-        }
-    }
 }

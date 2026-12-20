@@ -10,11 +10,13 @@ public class BossStatusSimilarPlayer : MonoBehaviour
     Rigidbody2D rigid;
     public float HP;
 
-    public Slider HPSlider;
-    PlayerControllerScript PlayerControllerScript;
+    public Image HpImageInto;
+    PlayerSwordManControllerScript PlayerSwordManControllerScript;
+    PlayerGunManControllerScript PlayerGunManControllerScript;
     EnemyBossSimilarPlayerMoveScript enemy_boss_move;
     EnemyBossSimilarPlayerControllerScript enemy_boss_controller;
     PlayerStatus player_status;
+    PlayerStatusGunMan player_status_gun_man;
     AudioPlayScript audio_play_script;
     public GameObject GardSoundObject;
 
@@ -31,15 +33,41 @@ public class BossStatusSimilarPlayer : MonoBehaviour
     public float Attack;
     private bool once = false;
 
+    GameObject GameController;
+
+    GameObject Player;
+
+    GameControllerScript game_controller_script;
+
+    public GameObject[] AttackColiders;
+
     // Start is called before the first frame update
     private void Start()
     {
         anim = GetComponent<Animator>();
         rigid = GetComponent<Rigidbody2D>();
-        PlayerControllerScript = GameObject.FindWithTag("Player").GetComponent<PlayerControllerScript>();
+        Player = GameObject.FindWithTag("Player");
+        PlayerSwordManControllerScript = Player.GetComponent<PlayerSwordManControllerScript>();
+        PlayerGunManControllerScript = Player.GetComponent<PlayerGunManControllerScript>();
         enemy_boss_move = this.gameObject.GetComponent<EnemyBossSimilarPlayerMoveScript>();
         enemy_boss_controller = this.gameObject.GetComponent<EnemyBossSimilarPlayerControllerScript>();
-        player_status = PlayerControllerScript.GetComponent<PlayerStatus>();
+        GameController = GameObject.FindWithTag("GameController");
+        game_controller_script = GameController.GetComponent<GameControllerScript>();
+
+        if(game_controller_script.player_now_skin == GameControllerScript.PlayerNowSkin.GunMan)
+        {
+            player_status_gun_man = Player.GetComponent<PlayerStatusGunMan>();
+        }else if(game_controller_script.player_now_skin == GameControllerScript.PlayerNowSkin.SwordMan)
+        {
+            player_status = Player.GetComponent<PlayerStatus>();
+        }
+        Debug.Log(AttackColiders);
+        foreach(GameObject AttackColider in AttackColiders){
+            Debug.Log("AttackColider --alllll");
+            AttackColliderEvent attack_colider_event = AttackColider.GetComponent<AttackColliderEvent>();
+            attack_colider_event.Attack = this.Attack;
+            attack_colider_event.KnockPower = this.KnockPower;
+        }
     }
 
     private void Update()
@@ -53,7 +81,6 @@ public class BossStatusSimilarPlayer : MonoBehaviour
             enemy_boss_controller.Dead = true;
 
             Invoke("Dead", 1f);
-            Invoke("SceneMove", 2f);
             once = true;
 
         }
@@ -67,14 +94,14 @@ public class BossStatusSimilarPlayer : MonoBehaviour
             isGardCollision = false;
         }
     }
-    public void GardAttacked()
+    public void GardAttacked(Vector2 KnockPower)
     {
         audio_play_script = GardSoundObject.GetComponent<AudioPlayScript>();
         if (enemy_boss_controller.BlockMode)
         {
-            rigid.AddForce(new Vector2(-1 * this.transform.localScale.x * 3000, 100));
+            rigid.velocity = (new Vector2(-1 * this.transform.localScale.x * KnockPower.x, KnockPower.y));
             audio_play_script.AudioPlay(0.5f);
-
+            StartCoroutine(ResetVelocity());
             //攻撃受けてるとき、ガードしていたら
         }
     }
@@ -95,24 +122,26 @@ public class BossStatusSimilarPlayer : MonoBehaviour
         {
             HP -= (Attacked - Defense);
         }
-        HPSlider.value = HP / 100.0f;
-
-        rigid.AddForce(new Vector2(PlayerControllerScript.gameObject.transform.localScale.x * player_status.KnockPower.x, player_status.KnockPower.y));
+        if(HpImageInto != null){
+            HpImageInto.fillAmount = HP / 100.0f;
+        }
+        if(PlayerSwordManControllerScript != null)
+        {
+            rigid.AddForce(new Vector2(PlayerSwordManControllerScript.gameObject.transform.localScale.x * player_status.KnockPower.x, player_status.KnockPower.y));
+        }else if(PlayerGunManControllerScript != null)
+        {
+            rigid.AddForce(new Vector2(PlayerGunManControllerScript.gameObject.transform.localScale.x * player_status_gun_man.KnockPower.x, player_status_gun_man.KnockPower.y));
+        }
     }
     void Dead()
     {
-            anim.SetTrigger("Death");
-            rigid.bodyType = RigidbodyType2D.Static;
-            enemy_boss_controller.ResetAttacks();
-            StartCoroutine(DestroyObject());
-            this.gameObject.GetComponent<BoxCollider2D>().isTrigger = true;
-            this.gameObject.tag = "Untagged";
+        anim.SetTrigger("Death");
+        rigid.bodyType = RigidbodyType2D.Static;
+        enemy_boss_controller.ResetAttacks();
+        StartCoroutine(DestroyObject());
+        // this.gameObject.GetComponent<BoxCollider2D>().isTrigger = true;
+        this.gameObject.tag = "Untagged";
 
-    }
-
-    void SceneMove()
-    {
-        SceneManager.LoadScene("BossStage2");
     }
 
     IEnumerator DestroyObject()
@@ -127,4 +156,8 @@ public class BossStatusSimilarPlayer : MonoBehaviour
         Damage = false;
     }
 
+    public IEnumerator ResetVelocity(){
+        yield return new WaitForSeconds(0.1f);
+        rigid.velocity = Vector2.zero;
+    }
 }

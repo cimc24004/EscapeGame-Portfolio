@@ -1,6 +1,16 @@
-# EscapeGame
+# EscapeGame ／ スマートフォン操作
 
-中学3年から高校3年にかけて、Unity（2020.3.0f1）とC#で制作した横スクロールの2DアクションRPGです。プレイヤーは三段攻撃やガード、回避を使い分けながら、通常の敵や銃を持つボスと戦います。
+横スクロールの2DアクションRPGを画面上のスティックとボタンで操作する版です。Unity 2021.1.16f1 で制作しました。
+
+## 同じ攻撃ボタンを剣士と銃使いで使い分ける
+
+1. [ボタンを押したときと離したとき](Assets/ActionButtonScript.cs#L44-L75)に、剣士なら押下状態を切り替えて溜め攻撃の処理を呼びます。銃使いなら、回避中や攻撃中を除いて攻撃入力を受け付けます。
+2. [剣士の長押し判定](Assets/Scripts/PlayerSwordManControllerScript.cs#L366-L437)では、押している時間を計ります。ボタンを離したときに規定時間を超えていれば、大技のオブジェクトを生成します。
+3. [銃使いの武器切り替え](Assets/Scripts/PlayerGunManControllerScript.cs#L163-L209)では、銃を構えていれば射撃、素手なら打撃や蹴りを選びます。
+
+## 回避の入力から移動まで
+
+[回避ボタン](Assets/ActionButtonScript.cs#L99-L115)からキャラクターに `TouchEscape` を渡します。[移動処理](Assets/Scripts/PlayerMoveScript.cs#L60-L116)では、スティックの水平・垂直入力を読み、回避できる状態ならキャラクターの向きに合わせて横方向の速度を設定します。
 
 ## 開発ブランチ
 
@@ -15,22 +25,6 @@
 | [master](https://github.com/cimc24004/EscapeGame-Portfolio/tree/master) | 元の既定ブランチ。銃を持つボスの行動と基本戦闘 | 44 |
 
 公開版の [main](https://github.com/cimc24004/EscapeGame-Portfolio/tree/main) には master のコードを収録しています。master と pc-dev は、抽出したC#の内容が同じです。各ブランチには開発時の最終状態からゲーム用のコードを抜粋し、元のコミット履歴は含めていません。
-
-## 攻撃ボタンを押してから敵がのけぞるまで
-
-一段目の攻撃を通常の敵に当てた場合を例に、処理を順にたどれます。
-
-| 順番 | 処理 | コードで確認できること |
-| --- | --- | --- |
-| 1 | [攻撃の入力](Assets/Scripts/PlayerControllerScript.cs#L141-L171) | 攻撃の進み具合とガード状態を確認し、Animatorに `Attack1`、`Attack2`、`Attack3` のいずれかを渡します。 |
-| 2 | [攻撃判定の切り替え](Assets/Scripts/PlayerControllerScript.cs#L218-L255) | `Attack1PlayStart()` で一段目の判定をオンにします。`AttacksEnd()` で各段の判定をオフにし、次の攻撃を受け付けます。 |
-| 3 | [命中した相手の判別](Assets/Scripts/AttackColliderEvent.cs#L50-L94) | `OnTriggerEnter2D` で接触した敵の種類を調べます。通常の敵には `EnemyStatus.Attacked()` でプレイヤーの攻撃力を渡します。 |
-| 4 | [ダメージとノックバック](Assets/Scripts/EnemyStatus.cs#L43-L50) | 敵のHPを減らし、ゲージを更新します。プレイヤーの向きに合わせて `Rigidbody2D` に力を加えます。 |
-
-## 移動とボス戦
-
-- [プレイヤーの移動](Assets/Scripts/PlayerMoveScript.cs#L124-L161)では、ガード中は速度をゼロにします。通常移動では縦方向の速度を保ち、横方向の速度だけを入力から計算します。
-- [銃を持つボス](Assets/Scripts/GunBossControllerScript.cs#L57-L88)は、プレイヤーとの距離に応じて銃を構えるか走るかを切り替えます。[発射処理](Assets/Scripts/GunBossControllerScript.cs#L153-L180)では、発射の間隔を計り、生成した弾に向きと速度を渡します。
 
 ## 収録範囲
 

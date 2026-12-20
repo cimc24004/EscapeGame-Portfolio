@@ -10,12 +10,17 @@ public class GunBossStatusScript : MonoBehaviour
     Rigidbody2D rigid;
     public float HP;
 
-    public Slider HPSlider;
-    PlayerControllerScript PlayerControllerScript;
+    GameObject Player;
+
+    public Image ImageIntoHP;
+    PlayerSwordManControllerScript PlayerControllerScript;
+    PlayerGunManControllerScript player_gun_man_controller;
+
     GunBossMoveScript enemy_boss_move;
     GunBossControllerScript enemy_boss_controller;
     PlayerStatus player_status;
     BossControllerOfGunMan gun_man_boss_controller;
+    public static GunBossStatusScript gun_boss_status;
 
     AudioPlayScript audio_play_script;
     public GameObject GardSoundObject;
@@ -26,6 +31,8 @@ public class GunBossStatusScript : MonoBehaviour
 
     public float KnockedPower;
     public Vector2 KnockPower;
+
+    public Vector2 BulletKnockPower;
 
     public float Defense;
     public float DefenseBlock;
@@ -53,14 +60,38 @@ public class GunBossStatusScript : MonoBehaviour
         rigid = GetComponent<Rigidbody2D>();
         enemy_boss_move = this.gameObject.GetComponent<GunBossMoveScript>();
         enemy_boss_controller = this.gameObject.GetComponent<GunBossControllerScript>();
-        PlayerControllerScript = GameObject.FindWithTag("Player").GetComponent<PlayerControllerScript>();
+        Player = GameObject.FindWithTag("Player");
+        PlayerControllerScript = Player.GetComponent<PlayerSwordManControllerScript>();
+        player_gun_man_controller = Player.GetComponent<PlayerGunManControllerScript>();
         gun_man_boss_controller = GameObject.FindWithTag("BossController").GetComponent<BossControllerOfGunMan>();
+
+        AttackColliderEvent KickColiderEvent = enemy_boss_controller.KickAttackObject.GetComponent<AttackColliderEvent>();
+        AttackColliderEvent StrikeColiderEvent = enemy_boss_controller.StrikeAttackObject.GetComponent<AttackColliderEvent>();
+
+        KickColiderEvent.Attack = this.Attack_kick;
+        StrikeColiderEvent.Attack = this.Attack_strike;
+
+        KickColiderEvent.KnockPower = this.KnockPower;
+        StrikeColiderEvent.KnockPower = this.KnockPower;     
+        
     }
- 
+    private void Awake()
+    {
+        gun_boss_status = this;
+    }
 
     // Update is called once per frame
     void Update()
     {
+        if(Player == null)
+        {
+            Player = GameObject.FindWithTag("Player");
+        }
+        if(PlayerControllerScript == null && player_gun_man_controller == null)
+        {
+            PlayerControllerScript = Player.GetComponent<PlayerSwordManControllerScript>();
+            player_gun_man_controller = Player.GetComponent<PlayerGunManControllerScript>();
+        }
         if (enemy_boss_move.RollNowMode)
         {
             return;
@@ -74,7 +105,6 @@ public class GunBossStatusScript : MonoBehaviour
             //死んだら
             enemy_boss_controller.Dead = true;
             anim.SetTrigger("Dead");
-            StartCoroutine(gun_man_boss_controller.SceneMove());
             //Invoke("Dead", 1f);
             once = true;
         }
@@ -97,11 +127,6 @@ public class GunBossStatusScript : MonoBehaviour
     void Dead()
     {
         Destroy(this.gameObject);
-    }
-
-    void SceneMove()
-    {
-        SceneManager.LoadScene("GameClear");
     }
 
     public void AttackToPlayer(AttackStatus attack_status)
@@ -142,15 +167,29 @@ public class GunBossStatusScript : MonoBehaviour
             return;
         }
         int i = Random.Range(1, 6);
-        if(i == 1)
+        if(PlayerControllerScript != null)
         {
-
-            enemy_boss_move.RollGoMode = true;
-            PlayerControllerScript.AttackColliderMode = false;
-            return;
+            if (i == 1)
+            {
+                enemy_boss_move.RollGoMode = true;
+                PlayerControllerScript.AttackColliderMode = false;
+                return;
+            }
+            PlayerControllerScript.AttackColliderMode = true;
+            HP -= Attacked - Defense;
+            ImageIntoHP.fillAmount = HP / 100.0f;
+        }else if(player_gun_man_controller != null)
+        {
+            if (i == 1)
+            {
+                enemy_boss_move.RollGoMode = true;
+                player_gun_man_controller.AttackColliderMode = false;
+                return;
+            }
+            player_gun_man_controller.AttackColliderMode = true;
+            HP -= Attacked - Defense;
+            ImageIntoHP.fillAmount = HP / 100.0f;
         }
-        PlayerControllerScript.AttackColliderMode = true;
-        HP -= Attacked - Defense;
-        HPSlider.value = HP / 100.0f;
+
     }
 }
