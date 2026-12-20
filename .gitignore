@@ -1,0 +1,7 @@
+# Review repository. Keep Unity assets and local project data out of Git.
+*
+!*/
+!/.gitignore
+!/README.md
+!/Assets/GameClear.cs
+!/Assets/Scripts/*.cs
